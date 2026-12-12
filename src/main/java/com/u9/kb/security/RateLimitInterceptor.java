@@ -1,8 +1,8 @@
 package com.u9.kb.security;
 
+import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -16,13 +16,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-    @Value("${security.rate.public-per-minute:90}")
-    private int publicPerMinute;
-
-    @Value("${security.trust-proxy:false}")
-    private boolean trustProxy;
+    private final SecuritySettingService settingService;
 
     private final Map<String, Deque<Long>> windows = new ConcurrentHashMap<>();
+
+    public RateLimitInterceptor(SecuritySettingService settingService) {
+        this.settingService = settingService;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
@@ -37,11 +37,11 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (authHeader != null && !authHeader.isBlank()) {
             return true;
         }
-        String ip = resolveIp(request);
-        int limit = publicPerMinute;
+        int limit = settingService.getInt("ratePerMinute", 120);
         if (limit <= 0) {
             return true;
         }
+        String ip = resolveIp(request);
         if (!allow(ip, limit)) {
             response.setStatus(429);
             response.setContentType("application/json;charset=UTF-8");
@@ -53,7 +53,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     }
 
     private String resolveIp(HttpServletRequest request) {
-        if (!trustProxy) {
+        if (!settingService.getBool("trustProxy", false)) {
             return request.getRemoteAddr();
         }
         return RequestPath.clientIp(

@@ -70,3 +70,50 @@ CREATE TABLE IF NOT EXISTS kb_user_module (
 );
 
 CREATE INDEX IF NOT EXISTS idx_kb_user_module_user ON kb_user_module(user_id);
+
+CREATE TABLE IF NOT EXISTS kb_operation_log (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    operator      VARCHAR(64),
+    operator_name VARCHAR(100),
+    role          VARCHAR(64),
+    ip            VARCHAR(64),
+    method        VARCHAR(16),
+    path          VARCHAR(500),
+    module        VARCHAR(64),
+    action        VARCHAR(64),
+    target        VARCHAR(255),
+    detail        CLOB,
+    status        INT,
+    success       BOOLEAN      DEFAULT TRUE,
+    error_msg     VARCHAR(1000),
+    duration_ms   BIGINT,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    created_by    VARCHAR(64),
+    updated_by    VARCHAR(64),
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_oplog_created ON kb_operation_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_oplog_operator ON kb_operation_log(operator);
+CREATE INDEX IF NOT EXISTS idx_oplog_ip ON kb_operation_log(ip);
+CREATE INDEX IF NOT EXISTS idx_oplog_module ON kb_operation_log(module);
+
+CREATE TABLE IF NOT EXISTS kb_security_setting (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    setting_key   VARCHAR(64)  NOT NULL,
+    setting_value VARCHAR(1000),
+    remark        VARCHAR(255),
+    created_by    VARCHAR(64),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_by    VARCHAR(64),
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0,
+    CONSTRAINT uk_security_setting_key UNIQUE (setting_key)
+);
+
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'ipAllow', '', '后台IP白名单，逗号分隔，留空不启用' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'ipAllow');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'ratePerMinute', '120', '匿名请求每分钟上限，0表示不限' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'ratePerMinute');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'trustProxy', 'false', '是否信任X-Forwarded-For等代理头获取真实IP' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'trustProxy');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authUsername', 'admin', '后台登录账号' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authUsername');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authPassword', 'admin123', '后台登录密码' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authPassword');

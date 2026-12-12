@@ -1,6 +1,7 @@
 package com.u9.kb.config;
 
 import com.u9.kb.auth.interceptor.AuthInterceptor;
+import com.u9.kb.log.interceptor.OperationLogInterceptor;
 import com.u9.kb.security.IpAllowInterceptor;
 import com.u9.kb.security.RateLimitInterceptor;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,11 +25,14 @@ public class WebConfig implements WebMvcConfigurer {
     private final AuthInterceptor authInterceptor;
     private final IpAllowInterceptor ipAllowInterceptor;
     private final RateLimitInterceptor rateLimitInterceptor;
+    private final OperationLogInterceptor operationLogInterceptor;
 
-    public WebConfig(AuthInterceptor authInterceptor, IpAllowInterceptor ipAllowInterceptor, RateLimitInterceptor rateLimitInterceptor) {
+    public WebConfig(AuthInterceptor authInterceptor, IpAllowInterceptor ipAllowInterceptor,
+                     RateLimitInterceptor rateLimitInterceptor, OperationLogInterceptor operationLogInterceptor) {
         this.authInterceptor = authInterceptor;
         this.ipAllowInterceptor = ipAllowInterceptor;
         this.rateLimitInterceptor = rateLimitInterceptor;
+        this.operationLogInterceptor = operationLogInterceptor;
     }
 
     @Override
@@ -40,6 +44,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(operationLogInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(ipAllowInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(rateLimitInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(authInterceptor).addPathPatterns("/api/**");

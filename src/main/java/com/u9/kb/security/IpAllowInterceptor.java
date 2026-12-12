@@ -1,8 +1,8 @@
 package com.u9.kb.security;
 
+import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -16,11 +16,11 @@ import java.util.stream.Collectors;
 @Component
 public class IpAllowInterceptor implements HandlerInterceptor {
 
-    @Value("${security.ip-allow:}")
-    private String ipAllowRaw;
+    private final SecuritySettingService settingService;
 
-    @Value("${security.trust-proxy:false}")
-    private boolean trustProxy;
+    public IpAllowInterceptor(SecuritySettingService settingService) {
+        this.settingService = settingService;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
@@ -60,17 +60,18 @@ public class IpAllowInterceptor implements HandlerInterceptor {
     }
 
     private List<String> parseAllowList() {
-        if (ipAllowRaw == null || ipAllowRaw.isBlank()) {
+        String raw = settingService.get("ipAllow", "");
+        if (raw == null || raw.isBlank()) {
             return Collections.emptyList();
         }
-        return Arrays.stream(ipAllowRaw.split(","))
+        return Arrays.stream(raw.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
     }
 
     private String resolveIp(HttpServletRequest request) {
-        if (!trustProxy) {
+        if (!settingService.getBool("trustProxy", false)) {
             return request.getRemoteAddr();
         }
         return RequestPath.clientIp(
