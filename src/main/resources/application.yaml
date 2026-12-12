@@ -31,6 +31,11 @@ upload:
   dir: ./upload
   base-url: /upload
 
+auth:
+  username: admin
+  password: admin123
+  token-ttl-hours: 12
+
 server:
   port: 18080
   servlet:
