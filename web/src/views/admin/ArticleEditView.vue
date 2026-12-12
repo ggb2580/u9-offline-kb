@@ -1,6 +1,8 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Vditor from 'vditor'
+import 'vditor/dist/index.css'
 import { articleApi, categoryApi, fileApi } from '../../api'
 
 const route = useRoute()
@@ -14,7 +16,8 @@ const categories = ref([])
 const flatCategories = ref([])
 const toast = ref(null)
 const saving = ref(false)
-const fileInput = ref(null)
+const editorReady = ref(false)
+let editor = null
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
@@ -49,9 +52,46 @@ async function loadArticle() {
   } catch (e) { showToast(e.message, 'error') }
 }
 
+function initEditor() {
+  editor = new Vditor('article-editor', {
+    value: form.value.content || '',
+    height: 480,
+    mode: 'wysiwyg',
+    theme: 'classic',
+    cdn: '/vditor',
+    placeholder: '在这里写正文，支持标题、列表、表格、代码块，可直接粘贴图片',
+    outline: true,
+    cache: false,
+    toolbar: [
+      'undo', 'redo', '|',
+      'bold', 'italic', 'strike', '|',
+      'heading', 'quote', 'list', 'ordered-list', 'check', '|',
+      'link', 'image', 'table', '|',
+      'code', 'inline-code', 'insert-after', '|',
+      'line', 'blockcode', '|',
+      'outline', 'preview', 'fullscreen', 'edit-mode'
+    ],
+    upload: {
+      accept: 'image/*',
+      multiple: false,
+      handler: async files => {
+        try {
+          const info = await fileApi.upload(files[0])
+          return info.url
+        } catch (e) {
+          showToast('图片上传失败：' + e.message, 'error')
+          return null
+        }
+      }
+    }
+  })
+  editorReady.value = true
+}
+
 async function save(status) {
   if (!form.value.title.trim()) { showToast('标题不能为空', 'error'); return }
   if (!form.value.categoryId) { showToast('请选择栏目', 'error'); return }
+  form.value.content = editor ? editor.getHTML() : form.value.content
   saving.value = true
   try {
     const payload = { ...form.value, status }
@@ -67,25 +107,18 @@ async function save(status) {
   }
 }
 
-async function onUpload(e) {
-  const file = e.target.files[0]
-  if (!file) return
-  try {
-    const info = await fileApi.upload(file)
-    const tag = `<img src="${info.url}" alt="${info.name}">`
-    form.value.content += (form.value.content ? '\n' : '') + tag
-    showToast('图片已上传并插入正文', 'success')
-  } catch (err) { showToast(err.message, 'error') }
-  e.target.value = ''
-}
-
-function insertTag(tag) {
-  form.value.content += tag
-}
-
 function cancel() { router.push('/admin/articles') }
 
-onMounted(() => { loadCategories(); loadArticle() })
+onMounted(async () => {
+  await loadCategories()
+  await loadArticle()
+  await nextTick()
+  initEditor()
+})
+
+onBeforeUnmount(() => {
+  if (editor) { editor.destroy(); editor = null }
+})
 </script>
 
 <template>
@@ -128,17 +161,11 @@ onMounted(() => { loadCategories(); loadArticle() })
         <label>关键字</label>
         <input v-model="form.keywords" class="tb-input full" placeholder="多个关键字用逗号分隔">
       </div>
-      <div class="form-row">
+      <div class="form-row editor-row">
         <label>正文</label>
-        <div class="editor">
-          <div class="editor-toolbar">
-            <button type="button" class="km-btn" @click="insertTag('<b>粗体</b>')">B</button>
-            <button type="button" class="km-btn" @click="insertTag('<br>')">换行</button>
-            <button type="button" class="km-btn" @click="fileInput && fileInput.click()">插入图片</button>
-            <input ref="fileInput" type="file" accept="image/*" style="display:none" @change="onUpload">
-            <span class="editor-hint">支持粘贴 HTML / 上传图片</span>
-          </div>
-          <textarea v-model="form.content" class="editor-area" placeholder="在这里编辑正文，可直接粘贴 HTML 或上传图片"></textarea>
+        <div class="editor-wrap">
+          <div v-if="!editorReady" class="editor-loading">编辑器加载中...</div>
+          <div id="article-editor"></div>
         </div>
       </div>
       <div class="form-row two">
@@ -160,3 +187,11 @@ onMounted(() => { loadCategories(); loadArticle() })
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
   </div>
 </template>
+
+<style scoped>
+.form-panel { max-width: 1180px; }
+.editor-row { align-items: flex-start; }
+.editor-row > label { line-height: 32px; }
+.editor-wrap { flex: 1; min-width: 0; }
+.editor-loading { padding: 24px; color: #999; text-align: center; font-size: 12px; }
+</style>
