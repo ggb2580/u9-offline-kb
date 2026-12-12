@@ -1,0 +1,20 @@
+package com.u9.kb.article.service;
+
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.u9.kb.article.dto.ArticleSaveRequest;
+import com.u9.kb.article.entity.Article;
+import com.u9.kb.common.PageResult;
+
+public interface ArticleService extends IService<Article> {
+
+    PageResult<Article> page(long current, long size, String channelKey, Long categoryId,
+                            String status, String keyword);
+
+    Article getDetail(Long id);
+
+    Article saveOrUpdateArticle(ArticleSaveRequest request);
+
+    void changeStatus(Long id, String status);
+
+    void deleteArticle(Long id);
+}

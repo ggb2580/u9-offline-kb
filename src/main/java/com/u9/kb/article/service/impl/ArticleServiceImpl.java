@@ -1,0 +1,141 @@
+package com.u9.kb.article.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.u9.kb.article.dto.ArticleSaveRequest;
+import com.u9.kb.article.entity.Article;
+import com.u9.kb.article.enums.ArticleStatus;
+import com.u9.kb.article.mapper.ArticleMapper;
+import com.u9.kb.article.service.ArticleService;
+import com.u9.kb.category.service.CategoryService;
+import com.u9.kb.common.BizException;
+import com.u9.kb.common.ErrorCode;
+import com.u9.kb.common.PageResult;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> implements ArticleService {
+
+    private final CategoryService categoryService;
+
+    public ArticleServiceImpl(CategoryService categoryService) {
+        this.categoryService = categoryService;
+    }
+
+    @Override
+    public PageResult<Article> page(long current, long size, String channelKey, Long categoryId,
+                                    String status, String keyword) {
+        LambdaQueryWrapper<Article> query = buildQuery(channelKey, categoryId, status, keyword);
+        long total = count(query);
+        query.orderByDesc(Article::getUpdatedAt);
+        long offset = (current - 1) * size;
+        query.last("LIMIT " + offset + ", " + size);
+        List<Article> records = list(query);
+
+        PageResult<Article> result = new PageResult<>();
+        result.setTotal(total);
+        result.setCurrent(current);
+        result.setSize(size);
+        result.setRecords(records);
+        return result;
+    }
+
+    @Override
+    public Article getDetail(Long id) {
+        Article article = getById(id);
+        if (article == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
+        return article;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Article saveOrUpdateArticle(ArticleSaveRequest request) {
+        if (ArticleStatus.isValid(request.getStatus()) == false) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "状态值非法");
+        }
+        if (categoryService.getById(request.getCategoryId()) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
+        }
+
+        Article entity = new Article();
+        entity.setCategoryId(request.getCategoryId());
+        entity.setChannelKey(request.getChannelKey());
+        entity.setTitle(request.getTitle());
+        entity.setSummary(request.getSummary());
+        entity.setContent(request.getContent());
+        entity.setKeywords(request.getKeywords());
+        entity.setCoverImage(request.getCoverImage());
+        entity.setSourceUrl(request.getSourceUrl());
+        entity.setSortNo(request.getSortNo() == null ? 0 : request.getSortNo());
+        String status = request.getStatus() == null ? ArticleStatus.DRAFT.name() : request.getStatus().toUpperCase();
+        entity.setStatus(status);
+
+        if (request.getId() != null) {
+            Article existing = getById(request.getId());
+            if (existing == null) {
+                throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
+            }
+            entity.setId(request.getId());
+            entity.setViewCount(existing.getViewCount());
+            entity.setPublishedAt(existing.getPublishedAt());
+            if (ArticleStatus.PUBLISHED.name().equals(status) && existing.getPublishedAt() == null) {
+                entity.setPublishedAt(LocalDateTime.now());
+            }
+            updateById(entity);
+        } else {
+            entity.setViewCount(0);
+            if (ArticleStatus.PUBLISHED.name().equals(status)) {
+                entity.setPublishedAt(LocalDateTime.now());
+            }
+            save(entity);
+        }
+        return entity;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changeStatus(Long id, String status) {
+        if (ArticleStatus.isValid(status) == false) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "状态值非法");
+        }
+        Article article = getById(id);
+        if (article == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
+        article.setStatus(status.toUpperCase());
+        if (ArticleStatus.PUBLISHED.name().equalsIgnoreCase(status) && article.getPublishedAt() == null) {
+            article.setPublishedAt(LocalDateTime.now());
+        }
+        updateById(article);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteArticle(Long id) {
+        if (getById(id) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
+        removeById(id);
+    }
+
+    private LambdaQueryWrapper<Article> buildQuery(String channelKey, Long categoryId,
+                                                   String status, String keyword) {
+        LambdaQueryWrapper<Article> query = Wrappers.lambdaQuery(Article.class);
+        query.eq(channelKey != null && !channelKey.isBlank(), Article::getChannelKey, channelKey);
+        query.eq(categoryId != null, Article::getCategoryId, categoryId);
+        query.eq(status != null && !status.isBlank(), Article::getStatus, status);
+        if (keyword != null && !keyword.isBlank()) {
+            query.and(w -> w.like(Article::getTitle, keyword)
+                    .or().like(Article::getSummary, keyword)
+                    .or().like(Article::getKeywords, keyword));
+        }
+        return query;
+    }
+}
