@@ -125,6 +125,53 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         removeById(id);
     }
 
+    @Override
+    public PageResult<Article> searchPublished(String keyword, String channelKey, List<Long> categoryIds,
+                                               long current, long size) {
+        LambdaQueryWrapper<Article> query = Wrappers.lambdaQuery(Article.class);
+        query.eq(Article::getStatus, ArticleStatus.PUBLISHED.name());
+        query.eq(channelKey != null && !channelKey.isBlank(), Article::getChannelKey, channelKey);
+        if (categoryIds != null) {
+            if (categoryIds.isEmpty()) {
+                PageResult<Article> empty = new PageResult<>();
+                empty.setTotal(0);
+                empty.setCurrent(current);
+                empty.setSize(size);
+                empty.setRecords(List.of());
+                return empty;
+            }
+            query.in(Article::getCategoryId, categoryIds);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            query.and(w -> w.like(Article::getTitle, keyword)
+                    .or().like(Article::getSummary, keyword)
+                    .or().like(Article::getContent, keyword)
+                    .or().like(Article::getKeywords, keyword));
+        }
+        long total = count(query);
+        query.orderByDesc(Article::getUpdatedAt);
+        long offset = (current - 1) * size;
+        query.last("LIMIT " + offset + ", " + size);
+        List<Article> records = list(query);
+
+        PageResult<Article> result = new PageResult<>();
+        result.setTotal(total);
+        result.setCurrent(current);
+        result.setSize(size);
+        result.setRecords(records);
+        return result;
+    }
+
+    @Override
+    public long countReferencing(String url) {
+        if (url == null || url.isBlank()) {
+            return 0;
+        }
+        return count(Wrappers.<Article>lambdaQuery()
+                .like(Article::getContent, url)
+                .or().like(Article::getCoverImage, url));
+    }
+
     private LambdaQueryWrapper<Article> buildQuery(String channelKey, Long categoryId,
                                                    String status, String keyword) {
         LambdaQueryWrapper<Article> query = Wrappers.lambdaQuery(Article.class);

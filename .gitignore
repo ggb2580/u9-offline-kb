@@ -34,3 +34,6 @@ build/
 
 # runtime logs
 boot.log
+
+# uploaded files
+upload/

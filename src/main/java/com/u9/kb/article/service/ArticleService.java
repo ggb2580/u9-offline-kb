@@ -5,6 +5,8 @@ import com.u9.kb.article.dto.ArticleSaveRequest;
 import com.u9.kb.article.entity.Article;
 import com.u9.kb.common.PageResult;
 
+import java.util.List;
+
 public interface ArticleService extends IService<Article> {
 
     PageResult<Article> page(long current, long size, String channelKey, Long categoryId,
@@ -17,4 +19,9 @@ public interface ArticleService extends IService<Article> {
     void changeStatus(Long id, String status);
 
     void deleteArticle(Long id);
+
+    PageResult<Article> searchPublished(String keyword, String channelKey, List<Long> categoryIds,
+                                        long current, long size);
+
+    long countReferencing(String url);
 }
