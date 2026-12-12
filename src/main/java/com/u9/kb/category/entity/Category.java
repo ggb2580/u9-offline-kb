@@ -21,6 +21,8 @@ public class Category extends BaseEntity {
 
     private Integer sortNo;
 
+    private String u9ModuleCode;
+
     private Boolean enabled;
 
     private String remark;

@@ -57,6 +57,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
         entity.setName(request.getName());
         entity.setCode(request.getCode());
         entity.setSortNo(request.getSortNo() == null ? 0 : request.getSortNo());
+        entity.setU9ModuleCode(request.getU9ModuleCode());
         entity.setEnabled(request.getEnabled() == null || request.getEnabled());
         entity.setRemark(request.getRemark());
 

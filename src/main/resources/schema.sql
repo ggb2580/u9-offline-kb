@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS kb_category (
     name          VARCHAR(100) NOT NULL,
     code          VARCHAR(64),
     sort_no       INT          DEFAULT 0,
+    u9_module_code VARCHAR(64),
     enabled       BOOLEAN      DEFAULT TRUE,
     remark        VARCHAR(500),
     created_by    VARCHAR(64),
@@ -41,3 +42,31 @@ CREATE TABLE IF NOT EXISTS kb_article (
 CREATE INDEX IF NOT EXISTS idx_kb_article_category ON kb_article(category_id);
 CREATE INDEX IF NOT EXISTS idx_kb_article_channel ON kb_article(channel_key);
 CREATE INDEX IF NOT EXISTS idx_kb_article_status ON kb_article(status);
+
+CREATE TABLE IF NOT EXISTS kb_user (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    account       VARCHAR(64)  NOT NULL,
+    name          VARCHAR(100),
+    enabled       BOOLEAN      DEFAULT TRUE,
+    created_by    VARCHAR(64),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_by    VARCHAR(64),
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0,
+    CONSTRAINT uk_kb_user_account UNIQUE (account)
+);
+
+CREATE TABLE IF NOT EXISTS kb_user_module (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    user_id       BIGINT       NOT NULL,
+    module_code   VARCHAR(64)  NOT NULL,
+    source        VARCHAR(16)  NOT NULL,
+    created_by    VARCHAR(64),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_by    VARCHAR(64),
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0,
+    CONSTRAINT uk_kb_user_module UNIQUE (user_id, module_code, source)
+);
+
+CREATE INDEX IF NOT EXISTS idx_kb_user_module_user ON kb_user_module(user_id);

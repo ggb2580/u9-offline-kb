@@ -3,7 +3,9 @@ package com.u9.kb.category.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
+import lombok.Setter;
 
+@Setter
 @Getter
 public class CategorySaveRequest {
 
@@ -21,39 +23,10 @@ public class CategorySaveRequest {
 
     private Integer sortNo;
 
+    private String u9ModuleCode;
+
     private Boolean enabled;
 
     private String remark;
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public void setChannelKey(String channelKey) {
-        this.channelKey = channelKey;
-    }
-
-    public void setParentId(Long parentId) {
-        this.parentId = parentId;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public void setCode(String code) {
-        this.code = code;
-    }
-
-    public void setSortNo(Integer sortNo) {
-        this.sortNo = sortNo;
-    }
-
-    public void setEnabled(Boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public void setRemark(String remark) {
-        this.remark = remark;
-    }
 }
