@@ -137,9 +137,9 @@ async function loadTree() {
     } else {
       menuTree.value = await categoryApi.tree(store.channelKey, true)
     }
-    const flat = flatten(menuTree.value)
-    const firstLeaf = flat.find(n => !n.children || !n.children.length)
-    activeCategory.value = firstLeaf || flat[0] || null
+    if (activeCategory.value && !flatten(menuTree.value).some(n => n.id === activeCategory.value.id)) {
+      activeCategory.value = null
+    }
   } catch (e) {
     showToast(e.message)
     menuTree.value = []
@@ -149,7 +149,7 @@ async function loadTree() {
 }
 
 async function loadArticles() {
-  const params = { current: 1, size: 100, channelKey: store.channelKey }
+  const params = { current: 1, size: 100, channelKey: store.channelKey, status: 'PUBLISHED' }
   if (activeCategory.value) params.categoryId = activeCategory.value.id
   try {
     const res = await articleApi.page(params)
@@ -164,6 +164,13 @@ async function loadArticles() {
 function onSelectCategory(node) {
   activeCategory.value = node
   keyword.value = ''
+  loadArticles()
+}
+
+function onSelectAll() {
+  activeCategory.value = null
+  keyword.value = ''
+  searched.value = false
   loadArticles()
 }
 
@@ -271,7 +278,12 @@ watch(() => store.channelKey, async () => {
         <div class="phead">菜单列表<span class="collapse" @click="westCollapsed = true">«</span></div>
         <div class="pbody">
           <div v-if="loading" class="empty">加载中...</div>
-          <KbTree v-else :nodes="menuTree" :active-id="activeCategory?.id" @select="onSelectCategory" />
+          <template v-else>
+            <div class="row" :class="{ active: !activeCategory }" style="cursor:pointer" @click="onSelectAll">
+              <span class="tw empty"></span><span class="ico folder"></span><span>全部文章</span>
+            </div>
+            <KbTree :nodes="menuTree" :active-id="activeCategory?.id" @select="onSelectCategory" />
+          </template>
         </div>
       </div>
 
