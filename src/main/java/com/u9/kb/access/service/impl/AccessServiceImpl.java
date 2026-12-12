@@ -149,6 +149,11 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public List<KbUser> users() {
+        return userMapper.selectList(Wrappers.<KbUser>lambdaQuery().orderByDesc(KbUser::getId));
+    }
+
     private KbUser findUser(String account) {
         LambdaQueryWrapper<KbUser> query = Wrappers.lambdaQuery(KbUser.class);
         query.eq(KbUser::getAccount, account);

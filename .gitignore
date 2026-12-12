@@ -37,3 +37,8 @@ boot.log
 
 # uploaded files
 upload/
+
+### Frontend (Vue3/Vite) ###
+web/node_modules/
+web/dist/
+web/.vite/

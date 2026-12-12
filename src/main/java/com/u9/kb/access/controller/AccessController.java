@@ -49,6 +49,11 @@ public class AccessController {
         return Result.ok(accessService.grantedModules(account));
     }
 
+    @GetMapping("/users")
+    public Result<List<com.u9.kb.access.entity.KbUser>> users() {
+        return Result.ok(accessService.users());
+    }
+
     @PostMapping("/grant")
     public Result<Void> grant(@Valid @RequestBody GrantRequest request) {
         accessService.grant(request);

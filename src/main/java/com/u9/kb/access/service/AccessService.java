@@ -23,4 +23,6 @@ public interface AccessService {
     void revoke(GrantRequest request);
 
     List<String> grantedModules(String account);
+
+    List<KbUser> users();
 }
