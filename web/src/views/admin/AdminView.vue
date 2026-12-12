@@ -28,8 +28,7 @@ const menus = [
   ] },
   { name: '系统管理', children: [
     { name: '用户管理', path: '/admin/users' },
-    { name: '角色管理', path: '/admin/grants' },
-    { name: '操作日志', path: '/admin/grants' }
+    { name: '权限授权', path: '/admin/grants' }
   ] }
 ]
 

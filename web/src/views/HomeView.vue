@@ -20,8 +20,45 @@ const channelOpen = ref(false)
 const westCollapsed = ref(false)
 const centerClosed = ref(false)
 const mainClosed = ref(false)
+const pendingNavTarget = ref(null)
 
-const navLinks = ['基本操作', '常见问题', '报错操作', '泛微接口', '站点导航', '帮助']
+const navLinks = [
+  { label: '基本操作', target: '基本操作' },
+  { label: '常见问题', target: '常见问题' },
+  { label: '报错操作', target: '报错操作' },
+  { label: '泛微接口', target: '泛微' },
+  { label: '站点导航', target: '站点导航' },
+  { label: '帮助', target: '帮助' }
+]
+
+function findCategoryByName(nodes, target) {
+  for (const n of nodes) {
+    if (n.name === target || n.name.includes(target) || target.includes(n.name)) return n
+    if (n.children) {
+      const found = findCategoryByName(n.children, target)
+      if (found) return found
+    }
+  }
+  return null
+}
+
+async function onNavClick(nav) {
+  centerClosed.value = false
+  mainClosed.value = false
+  keyword.value = ''
+  if (store.channelKey !== 'U9') {
+    pendingNavTarget.value = nav
+    store.channelKey = 'U9'
+    return
+  }
+  const node = findCategoryByName(menuTree.value, nav.target)
+  if (node) {
+    onSelectCategory(node)
+    return
+  }
+  keyword.value = nav.label
+  await doSearch()
+}
 
 const channelLabel = computed(() => CHANNELS.find(c => c.key === store.channelKey)?.label || store.channelKey)
 
@@ -130,10 +167,6 @@ function onSelectCategory(node) {
   loadArticles()
 }
 
-function onNavClick(name) {
-  showToast(`演示：${name} 栏目`)
-}
-
 function selectChannel(key) {
   store.channelKey = key
   channelOpen.value = false
@@ -198,13 +231,24 @@ watch(() => store.channelKey, async () => {
   activeCategory.value = null
   await loadTree()
   await loadArticles()
+  if (pendingNavTarget.value) {
+    const nav = pendingNavTarget.value
+    pendingNavTarget.value = null
+    const node = findCategoryByName(menuTree.value, nav.target)
+    if (node) {
+      onSelectCategory(node)
+    } else {
+      keyword.value = nav.label
+      await doSearch()
+    }
+  }
 })
 </script>
 
 <template>
   <div id="app">
     <div id="topbar">
-      <a v-for="n in navLinks" :key="n" class="navlink" @click="onNavClick(n)">{{ n }}</a>
+      <a v-for="n in navLinks" :key="n.label" class="navlink" @click="onNavClick(n)">{{ n.label }}</a>
       <span class="navsep"></span>
       <div id="searchWrap">
         <input id="searchInput" v-model="keyword" placeholder="输入关键字" @keyup.enter="doSearch">
@@ -272,7 +316,9 @@ watch(() => store.channelKey, async () => {
 
     <div id="status">
       <span v-if="westCollapsed" style="cursor:pointer;color:#000099" @click="westCollapsed = false">» 展开菜单</span>
-      <template v-else>知识库 · 界面依据原站还原 · 当前频道 {{ channelLabel }} · 文章 {{ articles.length }} 篇</template>
+      <span v-if="centerClosed" style="cursor:pointer;color:#000099;margin-left:8px" @click="centerClosed = false">» 展开目录</span>
+      <span v-if="mainClosed" style="cursor:pointer;color:#000099;margin-left:8px" @click="mainClosed = false">» 展开文章</span>
+      <template v-if="!westCollapsed && !centerClosed && !mainClosed">知识库 · 界面依据原站还原 · 当前频道 {{ channelLabel }} · 文章 {{ articles.length }} 篇</template>
     </div>
     <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>
