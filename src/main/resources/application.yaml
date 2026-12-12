@@ -36,6 +36,12 @@ auth:
   password: admin123
   token-ttl-hours: 12
 
+security:
+  ip-allow: ""
+  trust-proxy: false
+  rate:
+    public-per-minute: 120
+
 server:
   port: 18080
   servlet:
