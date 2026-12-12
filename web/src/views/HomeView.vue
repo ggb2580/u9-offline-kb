@@ -23,41 +23,37 @@ const mainClosed = ref(false)
 const pendingNavTarget = ref(null)
 
 const navLinks = [
-  { label: '基本操作', target: '基本操作' },
-  { label: '常见问题', target: '常见问题' },
-  { label: '报错操作', target: '报错操作' },
-  { label: '泛微接口', target: '泛微' },
-  { label: '站点导航', target: '站点导航' },
-  { label: '帮助', target: '帮助' }
+  { label: '基本操作', keyword: '用户操作' },
+  { label: '常见问题', keyword: '常见问题' },
+  { label: '报错操作', keyword: '' },
+  { label: '泛微接口', keyword: '' },
+  { label: '站点导航', keyword: '站点导航' },
+  { label: '帮助', keyword: '' }
 ]
 
-function findCategoryByName(nodes, target) {
-  for (const n of nodes) {
-    if (n.name === target || n.name.includes(target) || target.includes(n.name)) return n
-    if (n.children) {
-      const found = findCategoryByName(n.children, target)
-      if (found) return found
+async function applyNav(nav) {
+  centerClosed.value = false
+  mainClosed.value = false
+  activeCategory.value = null
+  keyword.value = nav.keyword || ''
+  if (keyword.value) {
+    await doSearch()
+    if (!articles.value.length) {
+      keyword.value = ''
+      await loadArticles()
     }
+  } else {
+    await loadArticles()
   }
-  return null
 }
 
 async function onNavClick(nav) {
-  centerClosed.value = false
-  mainClosed.value = false
-  keyword.value = ''
   if (store.channelKey !== 'U9') {
     pendingNavTarget.value = nav
     store.channelKey = 'U9'
     return
   }
-  const node = findCategoryByName(menuTree.value, nav.target)
-  if (node) {
-    onSelectCategory(node)
-    return
-  }
-  keyword.value = nav.label
-  await doSearch()
+  await applyNav(nav)
 }
 
 const channelLabel = computed(() => CHANNELS.find(c => c.key === store.channelKey)?.label || store.channelKey)
@@ -241,13 +237,7 @@ watch(() => store.channelKey, async () => {
   if (pendingNavTarget.value) {
     const nav = pendingNavTarget.value
     pendingNavTarget.value = null
-    const node = findCategoryByName(menuTree.value, nav.target)
-    if (node) {
-      onSelectCategory(node)
-    } else {
-      keyword.value = nav.label
-      await doSearch()
-    }
+    await applyNav(nav)
   }
 })
 </script>

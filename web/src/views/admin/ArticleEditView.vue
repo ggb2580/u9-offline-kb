@@ -11,6 +11,7 @@ const form = ref({
   content: '', keywords: '', coverImage: '', sourceUrl: '', status: 'DRAFT', sortNo: 0
 })
 const categories = ref([])
+const flatCategories = ref([])
 const toast = ref(null)
 const saving = ref(false)
 const fileInput = ref(null)
@@ -21,7 +22,18 @@ function showToast(msg, type = '') {
 }
 
 async function loadCategories() {
-  try { categories.value = await categoryApi.tree(null, false) } catch (e) { /* ignore */ }
+  try {
+    categories.value = await categoryApi.tree(null, false)
+    flatCategories.value = []
+    flattenCategories(categories.value, 0)
+  } catch (e) { /* ignore */ }
+}
+
+function flattenCategories(nodes, depth) {
+  for (const n of nodes) {
+    flatCategories.value.push({ id: n.id, name: '　'.repeat(depth) + (depth ? '└ ' : '') + n.name })
+    if (n.children && n.children.length) flattenCategories(n.children, depth + 1)
+  }
 }
 
 async function loadArticle() {
@@ -93,7 +105,7 @@ onMounted(() => { loadCategories(); loadArticle() })
           <label>所属栏目 <span class="req">*</span></label>
           <select v-model="form.categoryId" class="tb-select full">
             <option :value="null">请选择栏目</option>
-            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            <option v-for="c in flatCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
         <div>

@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, watch, computed } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { articleApi, categoryApi } from '../../api'
 
 const router = useRouter()
+const route = useRoute()
 const list = ref([])
 const total = ref(0)
 const current = ref(1)
@@ -78,13 +79,23 @@ function goPage(p) {
   load()
 }
 
-onMounted(() => { loadCategories(); load() })
+const pageTitle = computed(() => route.query.status === 'PENDING' ? '待审核文章' : '文章列表')
+
+function applyRouteStatus() {
+  statusFilter.value = route.query.status || ''
+  current.value = 1
+  load()
+}
+
+onMounted(() => { loadCategories(); applyRouteStatus() })
+
+watch(() => route.query.status, () => { applyRouteStatus() })
 </script>
 
 <template>
   <div class="admin-page">
     <div class="page-head">
-      <h2>文章列表</h2>
+      <h2>{{ pageTitle }}</h2>
       <button class="km-btn primary" @click="doNew">+ 新增文章</button>
     </div>
     <div class="toolbar">
