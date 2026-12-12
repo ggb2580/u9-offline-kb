@@ -11,7 +11,7 @@ const emit = defineEmits(['select'])
 const expanded = ref({})
 
 function toggle(node) {
-  expanded.value[node.id] = !expanded.value[node.id]
+  expanded.value[node.id] = !isOpen(node)
 }
 
 function isOpen(node) {
