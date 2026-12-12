@@ -142,7 +142,7 @@ public class OperationLogInterceptor implements HandlerInterceptor {
             byte[] body = wrapper.getContentAsByteArray();
             if (body.length > 0) {
                 String text = new String(body, StandardCharsets.UTF_8);
-                text = text.replaceAll("(?i)(\"password\"\\s*:\\s*)\"[^\"]*\"", "$1\"***\"");
+                text = text.replaceAll("(?i)(\"[^\"]*(password|pwd|secret|token)[^\"]*\"\\s*:\\s*)\"[^\"]*\"", "$1\"***\"");
                 if (sb.length() > 0) {
                     sb.append(" | ");
                 }
