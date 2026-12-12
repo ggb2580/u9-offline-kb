@@ -53,7 +53,7 @@ const dirGroups = computed(() => {
   const groups = {}
   const order = []
   for (const a of articles.value) {
-    const name = categoryName.value[a.categoryId] || '未分类'
+    const name = String(a.keywords || '').split('>').pop()?.trim() || categoryName.value[a.categoryId] || '未分类'
     if (!groups[name]) { groups[name] = []; order.push(name) }
     groups[name].push(a)
   }
@@ -261,8 +261,7 @@ watch(() => store.channelKey, async () => {
             <div v-else class="help">
               <div v-for="a in articles" :id="'a_' + a.id" :key="a.id">
                 <div class="Title" v-html="highlight(a.title)"></div>
-                <div class="Desc" v-html="highlight(channelLabel + ' > ' + (categoryPath[a.categoryId] || '未分类'))"></div>
-                <div class="Desc" v-html="highlight(a.summary || '')"></div>
+                <div class="Desc"><span v-html="highlight(a.keywords || '')"></span> : <a :href="a.sourceUrl" target="_blank" v-html="highlight((a.sourceUrl || '').split('/').pop())"></a><br><span v-html="highlight(a.summary || '')"></span></div>
                 <div class="content" v-html="highlight(a.content || '')"></div>
               </div>
             </div>
