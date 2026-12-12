@@ -122,16 +122,11 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
             throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
         }
         if (request.getModules() == null || request.getModules().isEmpty()) {
-            remove(Wrappers.<UserModule>lambdaQuery()
-                    .eq(UserModule::getUserId, user.getId())
-                    .eq(UserModule::getSource, ModuleSource.ADMIN.name()));
+            baseMapper.deletePhysicalByUserAndSource(user.getId(), ModuleSource.ADMIN.name());
             return;
         }
         for (String code : normalize(request.getModules())) {
-            remove(Wrappers.<UserModule>lambdaQuery()
-                    .eq(UserModule::getUserId, user.getId())
-                    .eq(UserModule::getModuleCode, code)
-                    .eq(UserModule::getSource, ModuleSource.ADMIN.name()));
+            baseMapper.deletePhysicalByUserAndCode(user.getId(), code, ModuleSource.ADMIN.name());
         }
     }
 
@@ -161,9 +156,7 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
     }
 
     private void replaceModules(Long userId, List<String> modules, ModuleSource source) {
-        remove(Wrappers.<UserModule>lambdaQuery()
-                .eq(UserModule::getUserId, userId)
-                .eq(UserModule::getSource, source.name()));
+        baseMapper.deletePhysicalByUserAndSource(userId, source.name());
         if (modules == null) {
             return;
         }
@@ -177,17 +170,12 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
     }
 
     private void addIfAbsent(Long userId, String code, ModuleSource source) {
-        long count = count(Wrappers.<UserModule>lambdaQuery()
-                .eq(UserModule::getUserId, userId)
-                .eq(UserModule::getModuleCode, code)
-                .eq(UserModule::getSource, source.name()));
-        if (count == 0) {
-            UserModule row = new UserModule();
-            row.setUserId(userId);
-            row.setModuleCode(code);
-            row.setSource(source.name());
-            save(row);
-        }
+        baseMapper.deletePhysicalByUserAndCode(userId, code, source.name());
+        UserModule row = new UserModule();
+        row.setUserId(userId);
+        row.setModuleCode(code);
+        row.setSource(source.name());
+        save(row);
     }
 
     private Set<String> normalize(List<String> modules) {
