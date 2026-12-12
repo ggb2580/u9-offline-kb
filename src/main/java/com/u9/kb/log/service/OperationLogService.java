@@ -6,14 +6,22 @@ import com.u9.kb.log.entity.OperationLog;
 import com.u9.kb.log.mapper.OperationLogMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @Service
 public class OperationLogService {
 
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter[] FORMATTERS = {
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"),
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+    };
 
     private final OperationLogMapper mapper;
 
@@ -26,6 +34,22 @@ public class OperationLogService {
             log.setCreatedAt(LocalDateTime.now());
         }
         mapper.insert(log);
+    }
+
+    private LocalDateTime parseDateTime(String value, boolean endOfDay) {
+        String text = value.trim().replace("T", " ");
+        for (DateTimeFormatter formatter : FORMATTERS) {
+            try {
+                return LocalDateTime.parse(text, formatter);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+        try {
+            LocalDate date = LocalDate.parse(text);
+            return endOfDay ? date.atTime(LocalTime.MAX) : date.atStartOfDay();
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("时间格式不正确: " + value);
+        }
     }
 
     private LambdaQueryWrapper<OperationLog> buildQuery(String operator, String ip, String module,
@@ -44,10 +68,10 @@ public class OperationLogService {
             qw.eq(OperationLog::getStatus, Integer.parseInt(status.trim()));
         }
         if (start != null && !start.isBlank()) {
-            qw.ge(OperationLog::getCreatedAt, LocalDateTime.parse(start.trim().replace("T", " "), FORMATTER));
+            qw.ge(OperationLog::getCreatedAt, parseDateTime(start, false));
         }
         if (end != null && !end.isBlank()) {
-            qw.le(OperationLog::getCreatedAt, LocalDateTime.parse(end.trim().replace("T", " "), FORMATTER));
+            qw.le(OperationLog::getCreatedAt, parseDateTime(end, true));
         }
         return qw;
     }
