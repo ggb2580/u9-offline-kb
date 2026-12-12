@@ -53,23 +53,22 @@ async function loadArticle() {
 }
 
 function initEditor() {
+  const raw = form.value.content || ''
   editor = new Vditor('article-editor', {
-    value: form.value.content || '',
-    height: 480,
-    mode: 'wysiwyg',
+    height: 520,
+    mode: 'ir',
     theme: 'classic',
     cdn: '/vditor',
-    placeholder: '在这里写正文，支持标题、列表、表格、代码块，可直接粘贴图片',
-    outline: true,
+    placeholder: '用 Markdown 写作：输入 # 变标题、**文字**加粗、- 变列表、> 变引用，输入即时渲染，可直接粘贴图片',
+    outline: false,
     cache: false,
     toolbar: [
-      'undo', 'redo', '|',
-      'bold', 'italic', 'strike', '|',
-      'heading', 'quote', 'list', 'ordered-list', 'check', '|',
+      'heading', 'bold', 'italic', 'strike', '|',
+      'list', 'ordered-list', 'check', 'quote', '|',
       'link', 'image', 'table', '|',
-      'code', 'inline-code', 'insert-after', '|',
-      'line', 'blockcode', '|',
-      'outline', 'preview', 'fullscreen', 'edit-mode'
+      'code', 'inline-code', 'line', 'blockcode', '|',
+      'undo', 'redo', '|',
+      'preview', 'fullscreen'
     ],
     upload: {
       accept: 'image/*',
@@ -83,9 +82,17 @@ function initEditor() {
           return null
         }
       }
+    },
+    after: () => {
+      try {
+        const md = raw.trimStart().startsWith('<') ? editor.html2md(raw) : raw
+        editor.setValue(md)
+      } catch (e) {
+        editor.setValue(raw)
+      }
+      editorReady.value = true
     }
   })
-  editorReady.value = true
 }
 
 async function save(status) {
