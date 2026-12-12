@@ -1,0 +1,3 @@
+spring:
+  application:
+    name: u9-offline-kb
