@@ -176,7 +176,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                                                    String status, String keyword) {
         LambdaQueryWrapper<Article> query = Wrappers.lambdaQuery(Article.class);
         query.eq(channelKey != null && !channelKey.isBlank(), Article::getChannelKey, channelKey);
-        query.eq(categoryId != null, Article::getCategoryId, categoryId);
+        if (categoryId != null) {
+            query.in(Article::getCategoryId, categoryService.descendantIds(categoryId));
+        }
         query.eq(status != null && !status.isBlank(), Article::getStatus, status);
         if (keyword != null && !keyword.isBlank()) {
             query.and(w -> w.like(Article::getTitle, keyword)

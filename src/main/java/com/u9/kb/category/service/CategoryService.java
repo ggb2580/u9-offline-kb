@@ -10,6 +10,8 @@ public interface CategoryService extends IService<Category> {
 
     List<Category> tree(String channelKey, boolean onlyEnabled);
 
+    List<Long> descendantIds(Long id);
+
     Category saveOrUpdateCategory(CategorySaveRequest request);
 
     void deleteCategory(Long id);

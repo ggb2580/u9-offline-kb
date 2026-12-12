@@ -49,6 +49,26 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
     }
 
     @Override
+    public List<Long> descendantIds(Long id) {
+        List<Long> ids = new ArrayList<>();
+        if (id == null) {
+            return ids;
+        }
+        collectDescendantIds(id, ids);
+        return ids;
+    }
+
+    private void collectDescendantIds(Long id, List<Long> ids) {
+        ids.add(id);
+        List<Category> children = list(Wrappers.<Category>lambdaQuery()
+                .eq(Category::getParentId, id)
+                .orderByAsc(Category::getSortNo).orderByAsc(Category::getId));
+        for (Category child : children) {
+            collectDescendantIds(child.getId(), ids);
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Category saveOrUpdateCategory(CategorySaveRequest request) {
         Category entity = new Category();
