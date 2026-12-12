@@ -1,14 +1,44 @@
 import axios from 'axios'
 
+const TOKEN_KEY = 'kb_admin_token'
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY) || ''
+}
+
+export function setToken(token) {
+  localStorage.setItem(TOKEN_KEY, token || '')
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY)
+}
+
 const request = axios.create({
   baseURL: '/api',
   timeout: 15000
+})
+
+request.interceptors.request.use(config => {
+  const token = getToken()
+  if (token) {
+    config.headers = config.headers || {}
+    config.headers.Authorization = 'Bearer ' + token
+  }
+  return config
 })
 
 request.interceptors.response.use(
   response => {
     const body = response.data
     if (body && typeof body === 'object' && 'code' in body) {
+      if (body.code === 401) {
+        clearToken()
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login'
+        }
+        return Promise.reject(new Error(body.message || '未登录'))
+      }
       if (body.code !== 0) {
         return Promise.reject(new Error(body.message || '请求失败'))
       }
@@ -17,6 +47,13 @@ request.interceptors.response.use(
     return body
   },
   error => {
+    if (error.response && error.response.status === 401) {
+      clearToken()
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+      return Promise.reject(new Error('未登录或登录已过期'))
+    }
     const msg = error.response?.data?.message || error.message || '网络错误'
     return Promise.reject(new Error(msg))
   }
@@ -24,6 +61,11 @@ request.interceptors.response.use(
 
 export const healthApi = {
   check: () => request.get('/health')
+}
+
+export const authApi = {
+  login: data => request.post('/auth/login', data),
+  logout: () => request.post('/auth/logout')
 }
 
 export const categoryApi = {

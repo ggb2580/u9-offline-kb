@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { authApi, clearToken } from '../../api'
 
 const router = useRouter()
 const route = useRoute()
@@ -59,7 +60,9 @@ function toggle(i) {
   expanded.value[i] = !expanded.value[i]
 }
 
-function goFront() {
+async function goFront() {
+  try { await authApi.logout() } catch (e) { /* ignore */ }
+  clearToken()
   window.location.href = '/'
 }
 </script>

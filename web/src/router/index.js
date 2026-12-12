@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { getToken } from '../api'
 import HomeView from '../views/HomeView.vue'
+import LoginView from '../views/LoginView.vue'
 import AdminView from '../views/admin/AdminView.vue'
 import ArticleListView from '../views/admin/ArticleListView.vue'
 import ArticleEditView from '../views/admin/ArticleEditView.vue'
@@ -10,9 +12,11 @@ import UserView from '../views/admin/UserView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
+  { path: '/login', name: 'login', component: LoginView },
   {
     path: '/admin',
     component: AdminView,
+    meta: { requiresAuth: true },
     children: [
       { path: '', redirect: '/admin/articles' },
       { path: 'articles', name: 'admin-articles', component: ArticleListView },
@@ -26,7 +30,17 @@ const routes = [
   }
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(),
   routes
 })
+
+router.beforeEach((to, from, next) => {
+  if (to.meta.requiresAuth && !getToken()) {
+    next('/login')
+  } else {
+    next()
+  }
+})
+
+export default router
