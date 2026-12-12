@@ -32,24 +32,19 @@ function onSelect(node) {
 </script>
 
 <template>
-  <ul class="km-tree">
-    <li v-for="node in nodes" :key="node.id">
-      <div class="node-row" :class="{ active: activeId === node.id }" @click="onSelect(node)">
-        <span
-          class="toggle"
-          :class="{ leaf: !hasChildren(node) }"
-          @click.stop="hasChildren(node) && toggle(node)"
-        >{{ hasChildren(node) ? (isOpen(node) ? '−' : '+') : '' }}</span>
-        <span class="ico" :class="hasChildren(node) ? 'ico-folder' : 'ico-doc'"></span>
-        <a @click.stop="onSelect(node)">{{ node.name }}</a>
-      </div>
+  <template v-for="node in nodes" :key="node.id">
+    <div class="row" :class="{ active: activeId === node.id }" @click="onSelect(node)">
+      <span class="tw" :class="{ empty: !hasChildren(node) }">{{ hasChildren(node) ? (isOpen(node) ? '−' : '+') : '' }}</span>
+      <span class="ico" :class="hasChildren(node) ? 'folder' : 'doc'"></span>
+      <span>{{ node.name }}</span>
+    </div>
+    <div v-if="hasChildren(node) && isOpen(node)" class="children">
       <KbTree
-        v-if="hasChildren(node) && isOpen(node)"
         :nodes="node.children"
         :active-id="activeId"
         :selectable-folder="selectableFolder"
         @select="emit('select', $event)"
       />
-    </li>
-  </ul>
+    </div>
+  </template>
 </template>

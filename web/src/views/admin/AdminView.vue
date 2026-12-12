@@ -1,22 +1,62 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
 const route = useRoute()
 const navCollapsed = ref(false)
+const expanded = ref({ 0: true, 1: true, 2: true, 3: true })
+const toast = ref(null)
 
-const menus = [
-  { path: '/admin/articles', label: '文章管理', icon: 'doc' },
-  { path: '/admin/categories', label: '栏目管理', icon: 'folder' },
-  { path: '/admin/grants', label: '权限授权', icon: 'key' },
-  { path: '/admin/users', label: '用户管理', icon: 'user' },
-  { path: '/admin/files', label: '图片管理', icon: 'img' }
+const topNav = [
+  { key: 'article', label: '内容管理', path: '/admin/articles' },
+  { key: 'category', label: '栏目管理', path: '/admin/categories' },
+  { key: 'media', label: '资源管理', path: '/admin/files' },
+  { key: 'system', label: '系统管理', path: '/admin/users' }
 ]
 
-function isActive(path) {
-  if (path === '/admin/articles') return route.path.startsWith('/admin/article')
-  return route.path === path
+const menus = [
+  { name: '内容管理', children: [
+    { name: '文章列表', path: '/admin/articles' },
+    { name: '新增文章', path: '/admin/articles/new' },
+    { name: '待审核', path: '/admin/articles', query: { status: 'PENDING' } }
+  ] },
+  { name: '栏目管理', children: [{ name: '栏目维护', path: '/admin/categories' }] },
+  { name: '资源管理', children: [
+    { name: '图片管理', path: '/admin/files' },
+    { name: '附件管理', path: '/admin/files' }
+  ] },
+  { name: '系统管理', children: [
+    { name: '用户管理', path: '/admin/users' },
+    { name: '角色管理', path: '/admin/grants' },
+    { name: '操作日志', path: '/admin/grants' }
+  ] }
+]
+
+const currentTop = computed(() => {
+  if (route.path.startsWith('/admin/article')) return 'article'
+  if (route.path.startsWith('/admin/categor')) return 'category'
+  if (route.path.startsWith('/admin/files')) return 'media'
+  return 'system'
+})
+
+function showToast(msg) {
+  toast.value = msg
+  setTimeout(() => { toast.value = null }, 2000)
+}
+
+function isActive(item) {
+  if (item.name === '待审核') return route.path === '/admin/articles' && route.query.status === 'PENDING'
+  if (item.path === '/admin/articles') return route.path === '/admin/articles' && !route.query.status
+  return route.path === item.path
+}
+
+function go(item) {
+  router.push({ path: item.path, query: item.query || {} })
+}
+
+function toggle(i) {
+  expanded.value[i] = !expanded.value[i]
 }
 
 function goFront() {
@@ -25,39 +65,46 @@ function goFront() {
 </script>
 
 <template>
-  <div class="km-admin">
-    <div class="km-topbar">
-      <div class="brand"><span class="logo">U9</span> 知识库管理后台</div>
-      <div class="spacer"></div>
-      <div class="user-info">
+  <div id="app">
+    <div id="topbar">
+      <span class="brand">知识库管理后台</span>
+      <a v-for="n in topNav" :key="n.key" class="navlink" :class="{ on: currentTop === n.key }" @click="router.push(n.path)">{{ n.label }}</a>
+      <div id="topRight">
         <span>管理员</span>
-        <button class="btn-link" @click="goFront">返回前台</button>
+        <a @click="goFront">退出</a>
       </div>
     </div>
 
-    <div class="admin-layout">
-      <div class="admin-nav" :style="navCollapsed ? { width: '36px' } : {}">
-        <div class="admin-nav-head">
-          <template v-if="!navCollapsed"><span>功能菜单</span></template>
-          <button class="tool" @click="navCollapsed = !navCollapsed">{{ navCollapsed ? '»' : '«' }}</button>
-        </div>
-        <div class="admin-nav-body" v-show="!navCollapsed">
-          <div
-            v-for="m in menus"
-            :key="m.path"
-            class="admin-nav-item"
-            :class="{ active: isActive(m.path) }"
-            @click="router.push(m.path)"
-          >
-            <span class="nav-ico">{{ m.icon === 'folder' ? '📁' : m.icon === 'doc' ? '📄' : m.icon === 'key' ? '🔑' : m.icon === 'user' ? '👤' : '🖼' }}</span>
-            <span>{{ m.label }}</span>
+    <div id="main">
+      <div id="leftPanel" class="panel" :style="navCollapsed ? { display: 'none' } : {}">
+        <div class="phead">后台菜单<span class="collapse" @click="navCollapsed = true">«</span></div>
+        <div class="pbody">
+          <div v-for="(g, i) in menus" :key="g.name">
+            <div class="row" @click="toggle(i)">
+              <span class="tw">{{ expanded[i] !== false ? '−' : '+' }}</span>
+              <span class="ico folder"></span>
+              <span>{{ g.name }}</span>
+            </div>
+            <div v-if="expanded[i] !== false" class="children">
+              <div v-for="item in g.children" :key="item.name" class="row" :class="{ active: isActive(item) }" @click="go(item)">
+                <span class="tw empty"></span>
+                <span class="ico doc"></span>
+                <span>{{ item.name }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="admin-main">
+      <div id="rightPanel" class="panel">
         <router-view />
       </div>
     </div>
+
+    <div id="status">
+      <span v-if="navCollapsed" style="cursor:pointer;color:#000099" @click="navCollapsed = false">» 展开后台菜单</span>
+      <template v-else>知识库管理后台 · 栏目 / 文章 / 权限 / 文件管理</template>
+    </div>
+    <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>
 </template>

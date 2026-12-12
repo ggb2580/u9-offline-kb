@@ -84,7 +84,7 @@ onMounted(() => { loadCategories(); load() })
 <template>
   <div class="admin-page">
     <div class="page-head">
-      <h2>文章管理</h2>
+      <h2>文章列表</h2>
       <button class="km-btn primary" @click="doNew">+ 新增文章</button>
     </div>
     <div class="toolbar">

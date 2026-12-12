@@ -61,7 +61,7 @@ onMounted(loadTree)
 <template>
   <div class="admin-page">
     <div class="page-head">
-      <h2>栏目管理</h2>
+      <h2>栏目维护</h2>
       <div class="head-tools">
         <select v-model="channelKey" @change="loadTree" class="tb-select">
           <option v-for="c in CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</option>

@@ -12,15 +12,60 @@ const loading = ref(true)
 const menuTree = ref([])
 const activeCategory = ref(null)
 const articles = ref([])
-const currentArticle = ref(null)
 const keyword = ref('')
+const searched = ref(false)
 const searching = ref(false)
 const toast = ref(null)
+const channelOpen = ref(false)
 const westCollapsed = ref(false)
-const centerCollapsed = ref(false)
-const mainCollapsed = ref(false)
+const centerClosed = ref(false)
+const mainClosed = ref(false)
+
+const navLinks = ['基本操作', '常见问题', '报错操作', '泛微接口', '站点导航', '帮助']
 
 const channelLabel = computed(() => CHANNELS.find(c => c.key === store.channelKey)?.label || store.channelKey)
+
+const categoryPath = computed(() => {
+  const map = {}
+  function walk(nodes, parent) {
+    for (const n of nodes) {
+      map[n.id] = parent ? `${parent} > ${n.name}` : n.name
+      if (n.children) walk(n.children, map[n.id])
+    }
+  }
+  walk(menuTree.value, '')
+  return map
+})
+
+const categoryName = computed(() => {
+  const map = {}
+  function walk(nodes) {
+    for (const n of nodes) {
+      map[n.id] = n.name
+      if (n.children) walk(n.children)
+    }
+  }
+  walk(menuTree.value)
+  return map
+})
+
+const dirGroups = computed(() => {
+  const groups = {}
+  const order = []
+  for (const a of articles.value) {
+    const name = categoryName.value[a.categoryId] || '未分类'
+    if (!groups[name]) { groups[name] = []; order.push(name) }
+    groups[name].push(a)
+  }
+  return order.map(name => ({ name, articles: groups[name] }))
+})
+
+const activeParentName = computed(() => {
+  if (!activeCategory.value) return ''
+  const path = categoryPath.value[activeCategory.value.id] || ''
+  const parts = path.split(' > ')
+  return parts.length > 1 ? parts[parts.length - 2] : parts[0]
+})
 
 function formatDate(v) {
   if (!v) return ''
@@ -28,14 +73,15 @@ function formatDate(v) {
 }
 
 function highlight(text) {
-  if (!keyword.value.trim() || !text) return text
+  const s = text == null ? '' : String(text)
+  if (!searched.value || !keyword.value.trim()) return s
   const k = keyword.value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return text.replace(new RegExp(`(${k})`, 'gi'), '<span class="highlight">$1</span>')
+  return s.replace(new RegExp(`(${k})`, 'gi'), '<mark>$1</mark>')
 }
 
-function showToast(msg, type = '') {
-  toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2600)
+function showToast(msg) {
+  toast.value = msg
+  setTimeout(() => { toast.value = null }, 2200)
 }
 
 function flatten(nodes, out = []) {
@@ -54,11 +100,11 @@ async function loadTree() {
     } else {
       menuTree.value = await categoryApi.tree(store.channelKey, true)
     }
-    if (menuTree.value.length && !activeCategory.value) {
-      activeCategory.value = flatten(menuTree.value)[0]
-    }
+    const flat = flatten(menuTree.value)
+    const firstLeaf = flat.find(n => !n.children || !n.children.length)
+    activeCategory.value = firstLeaf || flat[0] || null
   } catch (e) {
-    showToast(e.message, 'error')
+    showToast(e.message)
     menuTree.value = []
   } finally {
     loading.value = false
@@ -66,16 +112,15 @@ async function loadTree() {
 }
 
 async function loadArticles() {
-  if (!activeCategory.value) {
-    articles.value = []
-    return
-  }
+  const params = { current: 1, size: 100, channelKey: store.channelKey }
+  if (activeCategory.value) params.categoryId = activeCategory.value.id
   try {
-    const res = await articleApi.page({ current: 1, size: 50, channelKey: store.channelKey, categoryId: activeCategory.value.id })
+    const res = await articleApi.page(params)
     articles.value = res.records
-    currentArticle.value = res.records.length ? await articleApi.get(res.records[0].id) : null
+    searched.value = false
   } catch (e) {
-    showToast(e.message, 'error')
+    showToast(e.message)
+    articles.value = []
   }
 }
 
@@ -85,35 +130,47 @@ function onSelectCategory(node) {
   loadArticles()
 }
 
-async function openArticle(id) {
-  try {
-    currentArticle.value = await articleApi.get(id)
-  } catch (e) {
-    showToast(e.message, 'error')
-  }
+function onNavClick(name) {
+  showToast(`演示：${name} 栏目`)
+}
+
+function selectChannel(key) {
+  store.channelKey = key
+  channelOpen.value = false
+  keyword.value = ''
 }
 
 async function doSearch() {
   if (!keyword.value.trim()) {
-    loadArticles()
+    searched.value = false
+    await loadArticles()
     return
   }
   searching.value = true
   try {
-    const params = { keyword: keyword.value.trim(), channelKey: store.channelKey, current: 1, size: 50 }
+    const params = { keyword: keyword.value.trim(), channelKey: store.channelKey, current: 1, size: 100 }
     if (store.account) params.account = store.account
     const res = await searchApi.search(params)
     articles.value = res.records
-    currentArticle.value = null
+    searched.value = true
   } catch (e) {
-    showToast(e.message, 'error')
+    showToast(e.message)
   } finally {
     searching.value = false
   }
 }
 
+function scrollToArticle(id) {
+  const node = document.getElementById('a_' + id)
+  if (node) {
+    node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    node.style.background = '#fff6c8'
+    setTimeout(() => { node.style.background = '' }, 1400)
+  }
+}
+
 function goAdmin() {
-  window.location.href = '/admin/'
+  window.location.href = '/admin'
 }
 
 onMounted(async () => {
@@ -130,11 +187,11 @@ onMounted(async () => {
       store.applyLanding(result)
       if (q.channelKey) store.channelKey = q.channelKey
     } catch (e) {
-      showToast('U9 跳转参数处理失败：' + e.message, 'error')
+      showToast('U9 跳转参数处理失败：' + e.message)
     }
   }
   await loadTree()
-  if (articles.value.length === 0) await loadArticles()
+  await loadArticles()
 })
 
 watch(() => store.channelKey, async () => {
@@ -145,80 +202,79 @@ watch(() => store.channelKey, async () => {
 </script>
 
 <template>
-  <div class="km-home">
-    <div class="km-topbar">
-      <div class="brand"><span class="logo">U9</span> 知识库</div>
-      <div class="channel-switch">
-        <select v-model="store.channelKey">
-          <option v-for="c in CHANNELS" :key="c.key" :value="c.key">{{ c.label }}</option>
-        </select>
+  <div id="app">
+    <div id="topbar">
+      <a v-for="n in navLinks" :key="n" class="navlink" @click="onNavClick(n)">{{ n }}</a>
+      <span class="navsep"></span>
+      <div id="searchWrap">
+        <input id="searchInput" v-model="keyword" placeholder="输入关键字" @keyup.enter="doSearch">
+        <button id="searchBtn" @click="doSearch"><span class="mag"></span></button>
       </div>
-      <div class="spacer"></div>
-      <div class="user-info">
-        <template v-if="store.account"><span>欢迎，{{ store.userName || store.account }}</span></template>
-        <template v-else><span>游客</span></template>
-        <button class="btn-link" @click="goAdmin">后台管理</button>
-      </div>
-    </div>
-
-    <div class="km-subbar">
-      <span class="crumb">当前位置：<b>{{ channelLabel }}</b></span>
-      <span v-if="activeCategory" class="crumb"> &gt; <b>{{ activeCategory.name }}</b></span>
-    </div>
-
-    <div class="km-layout">
-      <div class="km-panel km-panel-west" :style="westCollapsed ? { width: '30px' } : {}">
-        <div class="km-panel-head">
-          <template v-if="!westCollapsed"><span class="title">菜单列表</span></template>
-          <button class="tool" @click="westCollapsed = !westCollapsed" :title="westCollapsed ? '展开' : '折叠'">{{ westCollapsed ? '»' : '«' }}</button>
+      <div id="channelWrap">
+        <button id="channelBtn" @click.stop="channelOpen = !channelOpen">{{ channelLabel }}</button>
+        <div id="channelMenu" :class="{ show: channelOpen }" @click.stop>
+          <div v-for="c in CHANNELS" :key="c.key" @click="selectChannel(c.key)">{{ c.label }}</div>
         </div>
-        <div class="km-panel-body" v-show="!westCollapsed">
-          <div class="km-searchbar">
-            <input v-model="keyword" @keyup.enter="doSearch" placeholder="输入关键字搜索">
-            <button @click="doSearch">搜索</button>
-          </div>
-          <div v-if="loading" class="km-loading">加载中...</div>
+      </div>
+      <div id="topRight">
+        <a @click="showToast(store.account ? '当前用户：' + (store.userName || store.account) : '当前为游客视图')">{{ store.account ? (store.userName || store.account) : '游客' }}</a>
+        <a @click="goAdmin">{{ store.account ? '后台管理' : '登录' }}</a>
+      </div>
+    </div>
+
+    <div id="main" @click="channelOpen = false">
+      <div id="leftPanel" class="panel" :style="westCollapsed ? { display: 'none' } : {}">
+        <div class="phead">菜单列表<span class="collapse" @click="westCollapsed = true">«</span></div>
+        <div class="pbody">
+          <div v-if="loading" class="empty">加载中...</div>
           <KbTree v-else :nodes="menuTree" :active-id="activeCategory?.id" @select="onSelectCategory" />
         </div>
       </div>
 
-      <div class="km-panel km-panel-center" :style="centerCollapsed ? { width: '30px' } : {}">
-        <div class="km-panel-head">
-          <template v-if="!centerCollapsed"><span class="title">知识库 / 目录</span></template>
-          <button class="tool" @click="centerCollapsed = !centerCollapsed">×</button>
-        </div>
-        <div class="km-panel-body" v-show="!centerCollapsed">
-          <div class="km-article-list">
-            <li v-for="a in articles" :key="a.id" @click="openArticle(a.id)" style="cursor:pointer">
-              <div class="a-title" v-html="highlight(a.title)"></div>
-              <div class="a-meta">更新于 {{ formatDate(a.updatedAt) }}</div>
-            </li>
-            <li v-if="!articles.length && !loading" class="km-empty">暂无文章</li>
+      <div id="midPanel" class="panel" :style="westCollapsed ? { marginLeft: '0' } : {}">
+        <div class="phead">知识库<span class="x" @click="centerClosed = true">×</span></div>
+        <div class="phead">目录<span class="x" @click="centerClosed = true">×</span></div>
+        <div class="pbody" v-show="!centerClosed">
+          <div v-if="!dirGroups.length" class="empty">暂无目录</div>
+          <div v-for="g in dirGroups" :key="g.name">
+            <div class="row"><span class="tw">−</span><span class="ico folder"></span><span>{{ g.name }}</span></div>
+            <div class="children">
+              <div v-for="a in g.articles" :key="a.id" class="row" @click="scrollToArticle(a.id)">
+                <span class="tw empty"></span><span class="ico doc"></span><span v-html="highlight(a.title)"></span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="km-panel km-panel-main" :style="mainCollapsed ? { width: '30px' } : {}">
-        <div class="km-panel-head">
-          <template v-if="!mainCollapsed"><span class="title">{{ channelLabel }}：{{ activeCategory?.name || '知识库' }}</span></template>
-          <button class="tool" @click="mainCollapsed = !mainCollapsed">×</button>
+      <div id="rightPanel" class="panel">
+        <div class="phead">
+          {{ channelLabel }}：{{ activeParentName || '知识库' }}：{{ activeCategory?.name || '' }}<span class="x" @click="mainClosed = true">×</span>
         </div>
-        <div class="km-panel-body" v-show="!mainCollapsed">
-          <div v-if="searching" class="km-loading">搜索中...</div>
-          <div v-else-if="currentArticle" class="km-article-content">
-            <h1>{{ currentArticle.title }}</h1>
-            <div class="meta">
-              路径：{{ channelLabel }} &gt; {{ activeCategory?.name || '' }}
-              &nbsp;|&nbsp; 更新人：{{ currentArticle.updatedBy || 'system' }}
-              &nbsp;|&nbsp; 更新于 {{ formatDate(currentArticle.updatedAt) }}
-            </div>
-            <div v-html="currentArticle.content"></div>
+        <div class="pbody" v-show="!mainClosed">
+          <div id="crumb">
+            当前频道：<b>{{ channelLabel }}</b>　栏目：<b>{{ activeCategory?.name || '全部' }}</b>　文章 {{ articles.length }} / {{ articles.length }} 篇<span v-if="searched">　搜索：<b>{{ keyword }}</b></span>
           </div>
-          <div v-else class="km-empty">请选择一篇文章阅读</div>
+          <div id="contentArea">
+            <div v-if="searching" class="empty">搜索中...</div>
+            <div v-else-if="!articles.length" class="empty">没有找到匹配的文章</div>
+            <div v-else class="help">
+              <div v-for="a in articles" :id="'a_' + a.id" :key="a.id">
+                <div class="Title" v-html="highlight(a.title)"></div>
+                <div class="Desc" v-html="highlight(channelLabel + ' > ' + (categoryPath[a.categoryId] || '未分类'))"></div>
+                <div class="Desc" v-html="highlight(a.summary || '')"></div>
+                <div class="content" v-html="highlight(a.content || '')"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
+    <div id="status">
+      <span v-if="westCollapsed" style="cursor:pointer;color:#000099" @click="westCollapsed = false">» 展开菜单</span>
+      <template v-else>知识库 · 界面依据原站还原 · 当前频道 {{ channelLabel }} · 文章 {{ articles.length }} 篇</template>
+    </div>
+    <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>
 </template>
