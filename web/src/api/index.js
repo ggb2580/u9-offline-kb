@@ -110,4 +110,10 @@ export const fileApi = {
   remove: url => request.delete('/files', { params: { url } })
 }
 
+export const securityApi = {
+  getSettings: () => request.get('/security/settings'),
+  saveSettings: data => request.put('/security/settings', data),
+  logs: params => request.get('/security/logs', { params })
+}
+
 export default request

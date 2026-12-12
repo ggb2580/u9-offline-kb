@@ -9,6 +9,8 @@ import CategoryView from '../views/admin/CategoryView.vue'
 import GrantView from '../views/admin/GrantView.vue'
 import FileView from '../views/admin/FileView.vue'
 import UserView from '../views/admin/UserView.vue'
+import SecurityView from '../views/admin/SecurityView.vue'
+import LogView from '../views/admin/LogView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -25,7 +27,9 @@ const routes = [
       { path: 'categories', name: 'admin-categories', component: CategoryView },
       { path: 'grants', name: 'admin-grants', component: GrantView },
       { path: 'users', name: 'admin-users', component: UserView },
-      { path: 'files', name: 'admin-files', component: FileView }
+      { path: 'files', name: 'admin-files', component: FileView },
+      { path: 'security', name: 'admin-security', component: SecurityView },
+      { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }
 ]

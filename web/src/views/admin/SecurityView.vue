@@ -1,0 +1,159 @@
+<script setup>
+import { ref, onMounted } from 'vue'
+import { securityApi } from '../../api'
+
+const form = ref({
+  ipAllow: '',
+  ratePerMinute: '120',
+  trustProxy: 'false',
+  authUsername: 'admin',
+  authPassword: ''
+})
+const loading = ref(false)
+const saving = ref(false)
+const toast = ref(null)
+const dirty = ref(false)
+
+function showToast(msg, type = '') {
+  toast.value = { msg, type }
+  setTimeout(() => { toast.value = null }, 2800)
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const data = await securityApi.getSettings()
+    form.value = {
+      ipAllow: data.ipAllow || '',
+      ratePerMinute: String(data.ratePerMinute ?? 120),
+      trustProxy: String(data.trustProxy) === 'true' ? 'true' : 'false',
+      authUsername: data.authUsername || 'admin',
+      authPassword: ''
+    }
+    dirty.value = false
+  } catch (e) {
+    showToast(e.message, 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+function markDirty() { dirty.value = true }
+
+async function save() {
+  const rate = Number(form.value.ratePerMinute)
+  if (!Number.isInteger(rate) || rate < 0) {
+    showToast('限流阈值必须是非负整数', 'error')
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      ipAllow: form.value.ipAllow,
+      ratePerMinute: String(rate),
+      trustProxy: form.value.trustProxy,
+      authUsername: form.value.authUsername
+    }
+    if (form.value.authPassword) {
+      payload.authPassword = form.value.authPassword
+    }
+    await securityApi.saveSettings(payload)
+    dirty.value = false
+    form.value.authPassword = ''
+    showToast('保存成功，配置已即时生效，无需重启', 'success')
+    await load()
+  } catch (e) {
+    showToast(e.message, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="admin-page">
+    <div class="page-head">
+      <h2>安全配置</h2>
+      <button class="km-btn" @click="load" :disabled="loading">刷新</button>
+    </div>
+
+    <div class="sec-note">
+      此处修改即时生效，无需重启服务。前台只读接口（文章 / 栏目 / 搜索）对游客开放，配置仅影响匿名抓包限流与后台管理入口。
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">IP 访问白名单</div>
+      <div class="sec-card-desc">仅对后台管理接口生效。留空表示不启用；填写后，只有名单内 IP 能操作后台，前台浏览不受影响。多个 IP 用英文逗号分隔。</div>
+      <textarea v-model="form.ipAllow" @input="markDirty" rows="3" placeholder="例如：192.168.1.10,10.0.0.8　留空则不启用"></textarea>
+      <div class="sec-hint">支持 IPv4 / IPv6。服务器在 Nginx 等反向代理后面时，需开启下方"信任代理头"才能取到真实 IP。</div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">匿名请求限流</div>
+      <div class="sec-card-desc">未登录访客每分钟可请求前台接口的次数，超过返回 429。已登录的后台操作不受此限制。填 0 表示不限流。</div>
+      <div class="sec-row">
+        <label>每分钟上限</label>
+        <input type="number" v-model="form.ratePerMinute" @input="markDirty" min="0" step="1" />
+        <span class="sec-unit">次 / 分钟 / IP</span>
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">反向代理</div>
+      <div class="sec-card-desc">若网站部署在 Nginx 后面，开启后将从 X-Forwarded-For / X-Real-IP 读取客户端真实 IP。直连部署请保持关闭，避免伪造 IP 绕过限制。</div>
+      <div class="sec-row">
+        <label>信任代理头</label>
+        <select v-model="form.trustProxy" @change="markDirty">
+          <option value="false">关闭（直连）</option>
+          <option value="true">开启（有反向代理）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">管理员账号</div>
+      <div class="sec-card-desc">后台登录账号与密码。留空密码表示不修改。</div>
+      <div class="sec-row">
+        <label>登录账号</label>
+        <input type="text" v-model="form.authUsername" @input="markDirty" />
+      </div>
+      <div class="sec-row">
+        <label>登录密码</label>
+        <input type="password" v-model="form.authPassword" @input="markDirty" placeholder="留空则不修改" autocomplete="new-password" />
+      </div>
+    </div>
+
+    <div class="sec-actions">
+      <button class="km-btn primary" @click="save" :disabled="saving || loading">
+        {{ saving ? '保存中...' : '保存并立即生效' }}
+      </button>
+      <span v-if="dirty" class="sec-dirty">有未保存的修改</span>
+    </div>
+
+    <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
+  </div>
+</template>
+
+<style scoped>
+.sec-note { background: #fffbe6; border: 1px solid #ffe58f; color: #8c6d1f; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
+.sec-card { background: #fff; border: 1px solid #e5e6eb; padding: 16px 18px; margin-bottom: 14px; }
+.sec-card-title { font-weight: 700; color: #1f2329; margin-bottom: 6px; }
+.sec-card-desc { color: #646a73; font-size: 13px; line-height: 1.7; margin-bottom: 12px; }
+.sec-card textarea, .sec-card input, .sec-card select { width: 100%; max-width: 560px; box-sizing: border-box; border: 1px solid #dcdfe6; padding: 8px 10px; font-size: 14px; font-family: inherit; }
+.sec-card textarea { resize: vertical; line-height: 1.6; }
+.sec-hint { color: #8f959e; font-size: 12px; margin-top: 8px; }
+.sec-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sec-row label { width: 110px; flex-shrink: 0; color: #1f2329; font-size: 14px; }
+.sec-row input, .sec-row select { max-width: 300px; }
+.sec-unit { color: #8f959e; font-size: 12px; }
+.sec-actions { display: flex; align-items: center; gap: 14px; padding: 6px 0 20px; }
+.sec-dirty { color: #d46b08; font-size: 13px; }
+.km-btn { padding: 7px 16px; border: 1px solid #c9cdd4; background: #fff; cursor: pointer; font-size: 14px; }
+.km-btn.primary { background: #1a7f5a; color: #fff; border-color: #1a7f5a; }
+.km-btn:disabled { opacity: .6; cursor: not-allowed; }
+.km-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #323232; color: #fff; z-index: 999; font-size: 14px; }
+.km-toast.success { background: #1a7f5a; }
+.km-toast.error { background: #c0392b; }
+</style>
