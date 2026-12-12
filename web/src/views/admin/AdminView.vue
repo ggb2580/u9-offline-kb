@@ -11,7 +11,7 @@ const toast = ref(null)
 const topNav = [
   { key: 'article', label: '内容管理', path: '/admin/articles' },
   { key: 'category', label: '栏目管理', path: '/admin/categories' },
-  { key: 'media', label: '资源管理', path: '/admin/files' },
+  { key: 'media', label: '资源管理', path: '/admin/files?type=image' },
   { key: 'system', label: '系统管理', path: '/admin/users' }
 ]
 
@@ -23,8 +23,8 @@ const menus = [
   ] },
   { name: '栏目管理', children: [{ name: '栏目维护', path: '/admin/categories' }] },
   { name: '资源管理', children: [
-    { name: '图片管理', path: '/admin/files' },
-    { name: '附件管理', path: '/admin/files' }
+    { name: '图片管理', path: '/admin/files', query: { type: 'image' } },
+    { name: '附件管理', path: '/admin/files', query: { type: 'attachment' } }
   ] },
   { name: '系统管理', children: [
     { name: '用户管理', path: '/admin/users' },
@@ -47,7 +47,8 @@ function showToast(msg) {
 function isActive(item) {
   if (item.name === '待审核') return route.path === '/admin/articles' && route.query.status === 'PENDING'
   if (item.path === '/admin/articles') return route.path === '/admin/articles' && !route.query.status
-  return route.path === item.path
+  if (item.query) return route.path === item.path && Object.keys(item.query).every(k => route.query[k] === item.query[k])
+  return route.path === item.path && !route.query.type
 }
 
 function go(item) {

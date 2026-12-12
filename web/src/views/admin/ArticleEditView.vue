@@ -26,10 +26,15 @@ function showToast(msg, type = '') {
 
 async function loadCategories() {
   try {
-    categories.value = await categoryApi.tree(null, false)
+    categories.value = await categoryApi.tree(form.value.channelKey, false)
     flatCategories.value = []
     flattenCategories(categories.value, 0)
   } catch (e) { /* ignore */ }
+}
+
+async function onChannelChange() {
+  form.value.categoryId = null
+  await loadCategories()
 }
 
 function flattenCategories(nodes, depth) {
@@ -117,8 +122,8 @@ async function save(status) {
 function cancel() { router.push('/admin/articles') }
 
 onMounted(async () => {
-  await loadCategories()
   await loadArticle()
+  await loadCategories()
   await nextTick()
   initEditor()
 })
@@ -150,7 +155,7 @@ onBeforeUnmount(() => {
         </div>
         <div>
           <label>频道</label>
-          <select v-model="form.channelKey" class="tb-select full">
+          <select v-model="form.channelKey" class="tb-select full" @change="onChannelChange">
             <option value="U9">U9</option>
             <option value="EL">elearning</option>
             <option value="Netserver">企业平台</option>
