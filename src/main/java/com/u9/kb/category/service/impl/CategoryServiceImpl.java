@@ -1,0 +1,102 @@
+package com.u9.kb.category.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.u9.kb.category.dto.CategorySaveRequest;
+import com.u9.kb.category.entity.Category;
+import com.u9.kb.category.mapper.CategoryMapper;
+import com.u9.kb.category.service.CategoryService;
+import com.u9.kb.common.BizException;
+import com.u9.kb.common.ErrorCode;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+@Service
+public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
+
+    @Override
+    public List<Category> tree(String channelKey, boolean onlyEnabled) {
+        LambdaQueryWrapper<Category> query = Wrappers.lambdaQuery(Category.class);
+        query.eq(channelKey != null && !channelKey.isBlank(), Category::getChannelKey, channelKey);
+        query.eq(onlyEnabled, Category::getEnabled, true);
+        query.orderByAsc(Category::getSortNo).orderByAsc(Category::getId);
+        List<Category> flat = list(query);
+
+        Map<Long, Category> index = new HashMap<>();
+        for (Category c : flat) {
+            index.put(c.getId(), c);
+        }
+        List<Category> roots = new ArrayList<>();
+        for (Category c : flat) {
+            long pid = c.getParentId() == null ? 0L : c.getParentId();
+            Category parent = index.get(pid);
+            if (pid == 0L || parent == null) {
+                roots.add(c);
+            } else {
+                parent.getChildren().add(c);
+            }
+        }
+        roots.sort(Comparator.comparing(Category::getSortNo, Comparator.nullsLast(Comparator.naturalOrder())));
+        return roots;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Category saveOrUpdateCategory(CategorySaveRequest request) {
+        Category entity = new Category();
+        entity.setChannelKey(request.getChannelKey());
+        entity.setParentId(request.getParentId() == null ? 0L : request.getParentId());
+        entity.setName(request.getName());
+        entity.setCode(request.getCode());
+        entity.setSortNo(request.getSortNo() == null ? 0 : request.getSortNo());
+        entity.setEnabled(request.getEnabled() == null || request.getEnabled());
+        entity.setRemark(request.getRemark());
+
+        if (request.getId() != null) {
+            Category existing = getById(request.getId());
+            if (existing == null) {
+                throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
+            }
+            if (Objects.equals(request.getId(), entity.getParentId())) {
+                throw new BizException(ErrorCode.PARAM_ERROR, "上级栏目不能是自己");
+            }
+            entity.setId(request.getId());
+            updateById(entity);
+        } else {
+            save(entity);
+        }
+        return entity;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteCategory(Long id) {
+        long children = count(Wrappers.<Category>lambdaQuery().eq(Category::getParentId, id));
+        if (children > 0) {
+            throw new BizException(ErrorCode.CONFLICT, "存在子栏目，无法删除");
+        }
+        removeById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void move(Long id, Long parentId) {
+        Category category = getById(id);
+        if (category == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
+        }
+        if (Objects.equals(id, parentId)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "上级栏目不能是自己");
+        }
+        category.setParentId(parentId == null ? 0L : parentId);
+        updateById(category);
+    }
+}
