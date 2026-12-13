@@ -33,7 +33,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         LambdaQueryWrapper<Article> query = buildQuery(channelKey, categoryId, status, keyword);
         long total = count(query);
         query.orderByDesc(Article::getUpdatedAt);
-        long offset = (current - 1) * size;
+        long offset = Math.max(0, current - 1) * Math.max(1, size);
         query.last("LIMIT " + offset + ", " + size);
         List<Article> records = list(query);
 
@@ -57,7 +57,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Article saveOrUpdateArticle(ArticleSaveRequest request) {
-        if (ArticleStatus.isValid(request.getStatus()) == false) {
+        if (request.getStatus() != null && !request.getStatus().isBlank()
+                && ArticleStatus.isValid(request.getStatus()) == false) {
             throw new BizException(ErrorCode.PARAM_ERROR, "状态值非法");
         }
         if (categoryService.getById(request.getCategoryId()) == null) {
@@ -150,7 +151,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
         long total = count(query);
         query.orderByDesc(Article::getUpdatedAt);
-        long offset = (current - 1) * size;
+        long offset = Math.max(0, current - 1) * Math.max(1, size);
         query.last("LIMIT " + offset + ", " + size);
         List<Article> records = list(query);
 

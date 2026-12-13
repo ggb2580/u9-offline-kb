@@ -37,7 +37,11 @@ public class CategoryController {
 
     @GetMapping("/{id}")
     public Result<Category> get(@PathVariable Long id) {
-        return Result.ok(categoryService.getById(id));
+        Category category = categoryService.getById(id);
+        if (category == null) {
+            throw new com.u9.kb.common.BizException(com.u9.kb.common.ErrorCode.NOT_FOUND, "栏目不存在");
+        }
+        return Result.ok(category);
     }
 
     @PostMapping

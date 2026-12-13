@@ -100,6 +100,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteCategory(Long id) {
+        if (getById(id) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
+        }
         long children = count(Wrappers.<Category>lambdaQuery().eq(Category::getParentId, id));
         if (children > 0) {
             throw new BizException(ErrorCode.CONFLICT, "存在子栏目，无法删除");
