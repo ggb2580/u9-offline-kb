@@ -21,6 +21,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private final TokenService tokenService;
 
     private final Map<String, Deque<Long>> windows = new ConcurrentHashMap<>();
+    private volatile long lastSweep = 0;
 
     public RateLimitInterceptor(SecuritySettingService settingService, TokenService tokenService) {
         this.settingService = settingService;
@@ -68,6 +69,18 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private boolean allow(String ip, int limit) {
         long now = System.currentTimeMillis();
         long cutoff = now - 60_000L;
+        if (now - lastSweep > 60_000L) {
+            lastSweep = now;
+            windows.entrySet().removeIf(entry -> {
+                Deque<Long> q = entry.getValue();
+                synchronized (q) {
+                    while (!q.isEmpty() && q.peekFirst() < cutoff) {
+                        q.pollFirst();
+                    }
+                    return q.isEmpty();
+                }
+            });
+        }
         Deque<Long> queue = windows.computeIfAbsent(ip, k -> new ArrayDeque<>());
         synchronized (queue) {
             while (!queue.isEmpty() && queue.peekFirst() < cutoff) {
