@@ -33,8 +33,10 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         LambdaQueryWrapper<Article> query = buildQuery(channelKey, categoryId, status, keyword);
         long total = count(query);
         query.orderByDesc(Article::getUpdatedAt);
-        long offset = Math.max(0, current - 1) * Math.max(1, size);
-        query.last("LIMIT " + offset + ", " + size);
+        long safeSize = Math.min(Math.max(1, size), 1000L);
+        long safeCurrent = Math.min(Math.max(1, current), 1_000_000L);
+        long offset = (safeCurrent - 1) * safeSize;
+        query.last("LIMIT " + offset + ", " + safeSize);
         List<Article> records = list(query);
 
         PageResult<Article> result = new PageResult<>();
@@ -65,7 +67,17 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
         }
 
+        boolean isEdit = request.getId() != null;
+        Article existing = null;
+        if (isEdit) {
+            existing = getById(request.getId());
+            if (existing == null) {
+                throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
+            }
+        }
+
         Article entity = new Article();
+        entity.setId(request.getId());
         entity.setCategoryId(request.getCategoryId());
         entity.setChannelKey(request.getChannelKey());
         entity.setTitle(request.getTitle());
@@ -74,27 +86,21 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         entity.setKeywords(request.getKeywords());
         entity.setCoverImage(request.getCoverImage());
         entity.setSourceUrl(request.getSourceUrl());
-        entity.setSortNo(request.getSortNo() == null ? 0 : request.getSortNo());
-        String status = request.getStatus() == null ? ArticleStatus.DRAFT.name() : request.getStatus().toUpperCase();
+        entity.setSortNo(request.getSortNo() != null ? request.getSortNo()
+                : (isEdit ? existing.getSortNo() : 0));
+        String status = request.getStatus() != null && !request.getStatus().isBlank()
+                ? request.getStatus().toUpperCase()
+                : (isEdit ? existing.getStatus() : ArticleStatus.DRAFT.name());
         entity.setStatus(status);
+        entity.setViewCount(isEdit ? existing.getViewCount() : 0);
+        entity.setPublishedAt(isEdit ? existing.getPublishedAt() : null);
+        if (ArticleStatus.PUBLISHED.name().equals(status) && entity.getPublishedAt() == null) {
+            entity.setPublishedAt(LocalDateTime.now());
+        }
 
-        if (request.getId() != null) {
-            Article existing = getById(request.getId());
-            if (existing == null) {
-                throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
-            }
-            entity.setId(request.getId());
-            entity.setViewCount(existing.getViewCount());
-            entity.setPublishedAt(existing.getPublishedAt());
-            if (ArticleStatus.PUBLISHED.name().equals(status) && existing.getPublishedAt() == null) {
-                entity.setPublishedAt(LocalDateTime.now());
-            }
+        if (isEdit) {
             updateById(entity);
         } else {
-            entity.setViewCount(0);
-            if (ArticleStatus.PUBLISHED.name().equals(status)) {
-                entity.setPublishedAt(LocalDateTime.now());
-            }
             save(entity);
         }
         return entity;
@@ -151,8 +157,10 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         }
         long total = count(query);
         query.orderByDesc(Article::getUpdatedAt);
-        long offset = Math.max(0, current - 1) * Math.max(1, size);
-        query.last("LIMIT " + offset + ", " + size);
+        long safeSize = Math.min(Math.max(1, size), 1000L);
+        long safeCurrent = Math.min(Math.max(1, current), 1_000_000L);
+        long offset = (safeCurrent - 1) * safeSize;
+        query.last("LIMIT " + offset + ", " + safeSize);
         List<Article> records = list(query);
 
         PageResult<Article> result = new PageResult<>();

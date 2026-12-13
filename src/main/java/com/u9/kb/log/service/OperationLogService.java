@@ -81,7 +81,9 @@ public class OperationLogService {
         LambdaQueryWrapper<OperationLog> qw = buildQuery(operator, ip, module, status, start, end);
         long total = mapper.selectCount(qw);
         qw.orderByDesc(OperationLog::getCreatedAt);
-        qw.last("limit " + (long) Math.max(0, current - 1) * Math.max(1, size) + "," + Math.max(1, size));
+        long safeSize = Math.min(Math.max(1, size), 1000L);
+        long safeCurrent = Math.min(Math.max(1, current), 1_000_000L);
+        qw.last("limit " + (safeCurrent - 1) * safeSize + "," + safeSize);
         List<OperationLog> records = mapper.selectList(qw);
 
         PageResult<OperationLog> result = new PageResult<>();
