@@ -8,6 +8,7 @@ import com.u9.kb.article.entity.Article;
 import com.u9.kb.article.enums.ArticleStatus;
 import com.u9.kb.article.mapper.ArticleMapper;
 import com.u9.kb.article.service.ArticleService;
+import com.u9.kb.category.entity.Category;
 import com.u9.kb.category.service.CategoryService;
 import com.u9.kb.common.BizException;
 import com.u9.kb.common.ErrorCode;
@@ -63,7 +64,8 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                 && ArticleStatus.isValid(request.getStatus()) == false) {
             throw new BizException(ErrorCode.PARAM_ERROR, "状态值非法");
         }
-        if (categoryService.getById(request.getCategoryId()) == null) {
+        Category category = categoryService.getById(request.getCategoryId());
+        if (category == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "栏目不存在");
         }
 
@@ -79,7 +81,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         Article entity = new Article();
         entity.setId(request.getId());
         entity.setCategoryId(request.getCategoryId());
-        entity.setChannelKey(request.getChannelKey());
+        String channelKey = request.getChannelKey() != null && !request.getChannelKey().isBlank()
+                ? request.getChannelKey() : category.getChannelKey();
+        entity.setChannelKey(channelKey);
         entity.setTitle(request.getTitle());
         entity.setSummary(request.getSummary());
         entity.setContent(request.getContent());
