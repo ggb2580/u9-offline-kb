@@ -55,6 +55,11 @@ public class TokenService {
         }
     }
 
+    public void revokeAll() {
+        tokens.clear();
+        owners.clear();
+    }
+
     public static String fromHeader(String header) {
         if (header == null || header.isBlank()) {
             return null;

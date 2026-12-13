@@ -1,6 +1,7 @@
 package com.u9.kb.setting.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.setting.entity.SecuritySetting;
 import com.u9.kb.setting.mapper.SecuritySettingMapper;
 import jakarta.annotation.PostConstruct;
@@ -15,10 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SecuritySettingService {
 
     private final SecuritySettingMapper mapper;
+    private final TokenService tokenService;
     private final Map<String, String> cache = new ConcurrentHashMap<>();
 
-    public SecuritySettingService(SecuritySettingMapper mapper) {
+    public SecuritySettingService(SecuritySettingMapper mapper, TokenService tokenService) {
         this.mapper = mapper;
+        this.tokenService = tokenService;
     }
 
     @PostConstruct
@@ -66,6 +69,9 @@ public class SecuritySettingService {
         if (values == null || values.isEmpty()) {
             return;
         }
+        String oldPassword = get("authPassword", "admin123");
+        String newPassword = values.get("authPassword");
+        boolean passwordChanged = newPassword != null && !newPassword.equals(oldPassword);
         for (Map.Entry<String, String> entry : values.entrySet()) {
             SecuritySetting item = mapper.selectOne(new LambdaQueryWrapper<SecuritySetting>()
                     .eq(SecuritySetting::getSettingKey, entry.getKey()).last("limit 1"));
@@ -76,6 +82,9 @@ public class SecuritySettingService {
             mapper.updateById(item);
         }
         reload();
+        if (passwordChanged) {
+            tokenService.revokeAll();
+        }
     }
 
     public Map<String, String> publicMap() {
