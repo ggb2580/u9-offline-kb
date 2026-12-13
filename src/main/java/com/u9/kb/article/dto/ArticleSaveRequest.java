@@ -12,7 +12,6 @@ public class ArticleSaveRequest {
     @NotNull(message = "栏目不能为空")
     private Long categoryId;
 
-    @NotBlank(message = "频道不能为空")
     private String channelKey;
 
     @NotBlank(message = "标题不能为空")
