@@ -149,6 +149,22 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
         return userMapper.selectList(Wrappers.<KbUser>lambdaQuery().orderByDesc(KbUser::getId));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void setEnabled(Long id, Boolean enabled) {
+        KbUser user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
+        }
+        user.setEnabled(enabled != null && enabled);
+        userMapper.updateById(user);
+    }
+
+    @Override
+    public List<String> allModuleCodes() {
+        return baseMapper.selectDistinctModuleCodes();
+    }
+
     private KbUser findUser(String account) {
         LambdaQueryWrapper<KbUser> query = Wrappers.lambdaQuery(KbUser.class);
         query.eq(KbUser::getAccount, account);

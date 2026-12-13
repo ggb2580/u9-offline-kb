@@ -92,6 +92,8 @@ export const accessApi = {
   visibleModules: account => request.get('/access/modules', { params: { account } }),
   granted: account => request.get('/access/granted', { params: { account } }),
   users: () => request.get('/access/users'),
+  setEnabled: (id, enabled) => request.put(`/access/users/${id}/enabled`, { enabled }),
+  moduleCodes: () => request.get('/access/module-codes'),
   grant: data => request.post('/access/grant', data),
   revoke: data => request.post('/access/revoke', data)
 }

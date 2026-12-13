@@ -1,16 +1,32 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { accessApi } from '../../api'
 
+const route = useRoute()
 const account = ref('')
+const users = ref([])
 const u9Modules = ref([])
 const granted = ref([])
+const moduleCodes = ref([])
 const inputModule = ref('')
 const toast = ref(null)
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
   setTimeout(() => { toast.value = null }, 2600)
+}
+
+async function init() {
+  try {
+    const [us, codes] = await Promise.all([accessApi.users(), accessApi.moduleCodes()])
+    users.value = us || []
+    moduleCodes.value = codes || []
+  } catch (e) { showToast(e.message, 'error') }
+  if (route.query.account) {
+    account.value = route.query.account
+    query()
+  }
 }
 
 async function query() {
@@ -25,6 +41,8 @@ async function query() {
   } catch (e) { showToast(e.message, 'error') }
 }
 
+function onUserChange() { query() }
+
 async function addGrant() {
   const code = inputModule.value.trim()
   if (!code) return
@@ -33,6 +51,7 @@ async function addGrant() {
     await accessApi.grant({ account: account.value.trim(), modules: [code] })
     inputModule.value = ''
     showToast('授权已添加', 'success')
+    if (!moduleCodes.value.includes(code)) moduleCodes.value.push(code)
     query()
   } catch (e) { showToast(e.message, 'error') }
 }
@@ -45,6 +64,8 @@ async function removeGrant(code) {
   } catch (e) { showToast(e.message, 'error') }
 }
 
+watch(() => route.query.account, v => { if (v) { account.value = v; query() } })
+onMounted(init)
 </script>
 
 <template>
@@ -52,7 +73,11 @@ async function removeGrant(code) {
     <div class="page-head"><h2>权限授权</h2></div>
     <div class="form-panel">
       <div class="grant-query">
-        <input v-model="account" class="tb-input" placeholder="输入用户账号，如 zhangsan" @keyup.enter="query">
+        <select v-model="account" class="tb-input user-select" @change="onUserChange">
+          <option value="">选择用户</option>
+          <option v-for="u in users" :key="u.id" :value="u.account">{{ u.name ? u.name + '（' + u.account + '）' : u.account }}</option>
+        </select>
+        <input v-model="account" class="tb-input" placeholder="或输入账号，如 zhangsan" @keyup.enter="query">
         <button class="km-btn primary" @click="query">查询权限</button>
       </div>
 
@@ -74,12 +99,15 @@ async function removeGrant(code) {
             <span v-if="!granted.length" class="muted">暂无额外授权</span>
           </div>
           <div class="grant-add">
-            <input v-model="inputModule" class="tb-input" placeholder="输入模块编码，如 sal:so" @keyup.enter="addGrant">
+            <input v-model="inputModule" class="tb-input" list="module-code-options" placeholder="选择或输入模块编码，如 sal:so" @keyup.enter="addGrant">
+            <datalist id="module-code-options">
+              <option v-for="code in moduleCodes" :key="code" :value="code"></option>
+            </datalist>
             <button class="km-btn" @click="addGrant">添加授权</button>
           </div>
         </div>
       </div>
-      <div v-else class="km-empty">输入账号查看并管理该用户的知识模块权限</div>
+      <div v-else class="km-empty">选择或输入账号查看并管理该用户的知识模块权限</div>
     </div>
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
   </div>

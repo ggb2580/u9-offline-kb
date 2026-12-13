@@ -25,4 +25,8 @@ public interface AccessService {
     List<String> grantedModules(String account);
 
     List<KbUser> users();
+
+    void setEnabled(Long id, Boolean enabled);
+
+    List<String> allModuleCodes();
 }

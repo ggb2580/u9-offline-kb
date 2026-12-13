@@ -8,7 +8,9 @@ import com.u9.kb.category.entity.Category;
 import com.u9.kb.common.Result;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,6 +54,17 @@ public class AccessController {
     @GetMapping("/users")
     public Result<List<com.u9.kb.access.entity.KbUser>> users() {
         return Result.ok(accessService.users());
+    }
+
+    @PutMapping("/users/{id}/enabled")
+    public Result<Void> setEnabled(@PathVariable Long id, @RequestBody java.util.Map<String, Boolean> body) {
+        accessService.setEnabled(id, body.get("enabled"));
+        return Result.ok();
+    }
+
+    @GetMapping("/module-codes")
+    public Result<List<String>> moduleCodes() {
+        return Result.ok(accessService.allModuleCodes());
     }
 
     @PostMapping("/grant")
