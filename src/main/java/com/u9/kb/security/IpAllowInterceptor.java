@@ -50,11 +50,8 @@ public class IpAllowInterceptor implements HandlerInterceptor {
         if (ip == null) {
             return "";
         }
-        if (ip.equals("0:0:0:0:0:0:0:1")) {
+        if (ip.equals("0:0:0:0:0:0:0:1") || ip.equals("::1")) {
             return "::1";
-        }
-        if (ip.equals("::1")) {
-            return "0:0:0:0:0:0:0:1";
         }
         return ip;
     }
