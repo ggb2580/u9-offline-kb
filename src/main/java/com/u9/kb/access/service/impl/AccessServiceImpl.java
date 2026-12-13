@@ -75,7 +75,7 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
     @Override
     public Set<String> visibleModules(String account) {
         KbUser user = findUser(account);
-        if (user == null) {
+        if (user == null || Boolean.FALSE.equals(user.getEnabled())) {
             return new LinkedHashSet<>();
         }
         LambdaQueryWrapper<UserModule> query = Wrappers.lambdaQuery(UserModule.class);
