@@ -44,8 +44,12 @@ public class FileServiceImpl implements FileService {
         String original = file.getOriginalFilename() == null ? "file" : file.getOriginalFilename();
         String ext = "";
         int dot = original.lastIndexOf('.');
-        if (dot > 0) {
-            ext = original.substring(dot);
+        if (dot > 0 && dot < original.length() - 1) {
+            String raw = original.substring(dot + 1).toLowerCase();
+            boolean dangerous = java.util.Set.of("jsp", "jspx", "php", "asp", "aspx", "exe", "sh", "bat", "cmd").contains(raw);
+            if (raw.matches("[a-z0-9]{1,10}") && !dangerous) {
+                ext = "." + raw;
+            }
         }
         String ym = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
         String name = UUID.randomUUID().toString().replace("-", "") + ext;
