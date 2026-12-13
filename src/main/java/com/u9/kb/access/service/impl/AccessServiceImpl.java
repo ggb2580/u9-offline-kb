@@ -166,8 +166,15 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
     }
 
     private KbUser findUser(String account) {
+        if (account == null) {
+            return null;
+        }
+        String normalized = account.trim();
+        if (normalized.isEmpty()) {
+            return null;
+        }
         LambdaQueryWrapper<KbUser> query = Wrappers.lambdaQuery(KbUser.class);
-        query.eq(KbUser::getAccount, account);
+        query.eq(KbUser::getAccount, normalized);
         return userMapper.selectOne(query);
     }
 
