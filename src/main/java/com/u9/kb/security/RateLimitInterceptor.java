@@ -1,5 +1,6 @@
 package com.u9.kb.security;
 
+import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,11 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitInterceptor implements HandlerInterceptor {
 
     private final SecuritySettingService settingService;
+    private final TokenService tokenService;
 
     private final Map<String, Deque<Long>> windows = new ConcurrentHashMap<>();
 
-    public RateLimitInterceptor(SecuritySettingService settingService) {
+    public RateLimitInterceptor(SecuritySettingService settingService, TokenService tokenService) {
         this.settingService = settingService;
+        this.tokenService = tokenService;
     }
 
     @Override
@@ -34,7 +37,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
         String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && !authHeader.isBlank()) {
+        if (tokenService.isValid(TokenService.fromHeader(authHeader))) {
             return true;
         }
         int limit = settingService.getInt("ratePerMinute", 120);
