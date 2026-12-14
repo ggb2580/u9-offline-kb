@@ -106,11 +106,13 @@ async function save(status) {
   form.value.content = editor ? editor.getHTML() : form.value.content
   saving.value = true
   try {
-    const payload = { ...form.value, status }
+    const finalStatus = status || form.value.status
+    const payload = { ...form.value, status: finalStatus }
     if (isEdit.value) payload.id = Number(route.params.id)
     if (isEdit.value) await articleApi.update(payload)
     else await articleApi.create(payload)
-    showToast(status === 'PENDING' ? '已保存并提交审核' : '已保存', 'success')
+    const label = { DRAFT: '草稿', PENDING: '待审核', PUBLISHED: '已发布', OFFLINE: '已下架' }[finalStatus] || finalStatus
+    showToast(status ? '已保存，状态：' + label : '已保存修改（保持' + label + '）', 'success')
     setTimeout(() => router.push('/admin/articles'), 800)
   } catch (e) {
     showToast(e.message, 'error')
@@ -191,9 +193,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="form-actions">
-        <button class="km-btn" :disabled="saving" @click="save('DRAFT')">保存草稿</button>
-        <button class="km-btn primary" :disabled="saving" @click="save('PENDING')">提交审核</button>
-        <button class="km-btn primary" :disabled="saving" @click="save('PUBLISHED')">直接发布</button>
+        <button v-if="isEdit" class="km-btn primary" :disabled="saving" @click="save()">保存修改</button>
+        <template v-if="!isEdit">
+          <button class="km-btn" :disabled="saving" @click="save('DRAFT')">保存草稿</button>
+          <button class="km-btn primary" :disabled="saving" @click="save('PENDING')">提交审核</button>
+          <button class="km-btn primary" :disabled="saving" @click="save('PUBLISHED')">直接发布</button>
+        </template>
+        <button v-if="isEdit && form.status !== 'PUBLISHED'" class="km-btn" :disabled="saving" @click="save('PUBLISHED')">发布上线</button>
+        <button v-if="isEdit && form.status === 'PUBLISHED'" class="km-btn" :disabled="saving" @click="save('OFFLINE')">下架</button>
       </div>
     </div>
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
