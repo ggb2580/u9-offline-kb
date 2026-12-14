@@ -256,6 +256,7 @@ onMounted(async () => {
         account: q.account,
         name: q.name,
         modules: q.modules ? String(q.modules).split(',') : [],
+        moduleNames: q.moduleNames ? String(q.moduleNames).split(',') : [],
         timestamp: q.timestamp,
         sign: q.sign
       })

@@ -52,7 +52,14 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
             userMapper.updateById(user);
         }
 
-        replaceModules(user.getId(), request.getModules(), ModuleSource.U9);
+        List<String> u9Modules = new ArrayList<>();
+        if (request.getModules() != null) {
+            u9Modules.addAll(request.getModules());
+        }
+        if (request.getModuleNames() != null) {
+            u9Modules.addAll(request.getModuleNames());
+        }
+        replaceModules(user.getId(), u9Modules, ModuleSource.U9);
 
         Set<String> visible = visibleModules(account);
         LandingResult result = new LandingResult();

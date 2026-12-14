@@ -15,6 +15,8 @@ public class U9LandingRequest {
 
     private List<String> modules;
 
+    private List<String> moduleNames;
+
     private String timestamp;
 
     private String sign;
