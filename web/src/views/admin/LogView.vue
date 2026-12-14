@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { securityApi } from '../../api'
 
 const rows = ref([])
@@ -30,7 +31,7 @@ const modules = [
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2800)
+  scheduleToast(() => { toast.value = null })
 }
 
 function fmt(v) { return v ? String(v).replace('T', ' ').slice(0, 19) : '-' }

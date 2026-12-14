@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
@@ -21,7 +22,7 @@ let editor = null
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2600)
+  scheduleToast(() => { toast.value = null })
 }
 
 async function loadCategories() {
@@ -114,7 +115,7 @@ async function save(status) {
     else await articleApi.create(payload)
     const label = { DRAFT: '草稿', PENDING: '待审核', PUBLISHED: '已发布', OFFLINE: '已下架' }[finalStatus] || finalStatus
     showToast(status ? '已保存，状态：' + label : '已保存修改（保持' + label + '）', 'success')
-    setTimeout(() => router.push('/admin/articles'), 800)
+    setTimeout(() => backToList(), 800)
   } catch (e) {
     showToast(e.message, 'error')
   } finally {
@@ -122,7 +123,8 @@ async function save(status) {
   }
 }
 
-function cancel() { router.push('/admin/articles') }
+function backToList() { router.push({ path: '/admin/articles', query: { ...route.query } }) }
+function cancel() { backToList() }
 
 onMounted(async () => {
   await loadArticle()

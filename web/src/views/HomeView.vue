@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { scheduleToast } from '../utils/toast'
 import { useRoute } from 'vue-router'
 import KbTree from '../components/KbTree.vue'
 import { CHANNELS, useKbStore } from '../stores/kb'
@@ -120,7 +121,7 @@ function highlight(text) {
 
 function showToast(msg) {
   toast.value = msg
-  setTimeout(() => { toast.value = null }, 2200)
+  scheduleToast(() => { toast.value = null })
 }
 
 function flatten(nodes, out = []) {

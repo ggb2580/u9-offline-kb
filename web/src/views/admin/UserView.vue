@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { useRouter } from 'vue-router'
 import { accessApi } from '../../api'
 
@@ -11,7 +12,7 @@ const busy = ref(null)
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2600)
+  scheduleToast(() => { toast.value = null })
 }
 
 async function load() {

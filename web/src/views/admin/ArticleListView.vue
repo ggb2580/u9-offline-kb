@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, watch, computed } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { useRouter, useRoute } from 'vue-router'
 import { articleApi, categoryApi } from '../../api'
 
@@ -33,7 +34,7 @@ function changeSize() {
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2600)
+  scheduleToast(() => { toast.value = null })
 }
 
 async function load() {
@@ -70,8 +71,17 @@ function flatten(nodes, out = []) {
 
 function fmt(v) { return v ? String(v).replace('T', ' ').slice(0, 19) : '-' }
 
-function doNew() { router.push('/admin/articles/new') }
-function doEdit(id) { router.push(`/admin/articles/${id}/edit`) }
+function listQuery() {
+  const q = {}
+  if (current.value !== 1) q.page = String(current.value)
+  if (size.value !== 15) q.size = String(size.value)
+  if (keyword.value.trim()) q.keyword = keyword.value.trim()
+  if (statusFilter.value) q.status = statusFilter.value
+  return q
+}
+
+function doNew() { router.push({ path: '/admin/articles/new', query: listQuery() }) }
+function doEdit(id) { router.push({ path: `/admin/articles/${id}/edit`, query: listQuery() }) }
 
 async function changeStatus(row, status) {
   try {
@@ -98,14 +108,24 @@ function goPage(p) {
 const pageTitle = computed(() => route.query.status === 'PENDING' ? '待审核文章' : '文章列表')
 
 function applyRouteStatus() {
-  statusFilter.value = route.query.status || ''
-  current.value = 1
+  const q = route.query
+  statusFilter.value = q.status || ''
+  keyword.value = typeof q.keyword === 'string' ? q.keyword : ''
+  const sz = Number(q.size)
+  if ([10, 15, 30, 50].includes(sz)) size.value = sz
+  const p = Number(q.page)
+  current.value = Number.isInteger(p) && p >= 1 ? p : 1
   load()
 }
 
 onMounted(() => { loadCategories(); applyRouteStatus() })
 
-watch(() => route.query.status, () => { applyRouteStatus() })
+watch(() => route.query.status, () => {
+  statusFilter.value = route.query.status || ''
+  keyword.value = ''
+  current.value = 1
+  load()
+})
 </script>
 
 <template>

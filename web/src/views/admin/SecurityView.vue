@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { securityApi } from '../../api'
 
 const form = ref({
@@ -16,7 +17,7 @@ const dirty = ref(false)
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2800)
+  scheduleToast(() => { toast.value = null })
 }
 
 async function load() {

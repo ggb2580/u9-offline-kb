@@ -79,7 +79,7 @@ button, input, select, textarea { font: inherit; color: #1f2937; }
 .article-list .Desc { color: #94a3b8; font-size: 12px; line-height: 1.6; }
 mark { background: #fef08a; color: #4a3800; padding: 0 1px; border-radius: 2px; }
 #status { height: 28px; min-height: 28px; background: #fff; border-top: 1px solid #e8ecf4; display: flex; align-items: center; padding: 0 18px; color: #94a3b8; font-size: 12px; }
-#toast { position: fixed; right: 20px; bottom: 38px; background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 8px; display: none; z-index: 100; box-shadow: 0 12px 32px rgba(16,24,40,.22); font-size: 13px; }
+#toast { position: fixed; right: 20px; top: 72px; background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 8px; display: none; z-index: 100; box-shadow: 0 12px 32px rgba(16,24,40,.22); font-size: 13px; }
 #toast.show, .km-toast { display: block; }
 .empty, .km-empty { padding: 24px 16px; color: #94a3b8; text-align: center; }
 
@@ -146,7 +146,7 @@ table.grid input[type=checkbox] { vertical-align: middle; accent-color: #3b5bdb;
 .km-btn.danger { color: #dc2626; }
 .km-btn.mini { height: 26px; padding: 0 9px; font-size: 12px; margin-right: 5px; }
 .km-btn:disabled { opacity: .45; cursor: not-allowed; }
-.km-toast { position: fixed; right: 20px; bottom: 38px; background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 8px; z-index: 100; box-shadow: 0 12px 32px rgba(16,24,40,.22); font-size: 13px; }
+.km-toast { position: fixed; right: 20px; top: 72px; background: #1e293b; color: #fff; padding: 11px 16px; border-radius: 8px; z-index: 100; box-shadow: 0 12px 32px rgba(16,24,40,.22); font-size: 13px; }
 .km-toast.error { background: #d64545; }
 .km-toast.success { background: #1a7f43; }
 

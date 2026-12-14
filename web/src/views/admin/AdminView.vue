@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { useRouter, useRoute } from 'vue-router'
-import { authApi, clearToken } from '../../api'
 
 const router = useRouter()
 const route = useRoute()
@@ -60,7 +60,7 @@ const currentPage = computed(() => {
 
 function showToast(msg) {
   toast.value = msg
-  setTimeout(() => { toast.value = null }, 2000)
+  scheduleToast(() => { toast.value = null })
 }
 
 function isActive(item) {
@@ -78,9 +78,7 @@ function toggle(i) {
   expanded.value[i] = !expanded.value[i]
 }
 
-async function goFront() {
-  try { await authApi.logout() } catch (e) { /* ignore */ }
-  clearToken()
+function goFront() {
   window.location.href = '/'
 }
 </script>
@@ -92,7 +90,7 @@ async function goFront() {
       <a v-for="n in topNav" :key="n.key" class="navlink" :class="{ on: currentTop === n.key }" @click="router.push(n.path)">{{ n.label }}</a>
       <div id="topRight">
         <span>管理员</span>
-        <a @click="goFront">退出</a>
+        <a @click="goFront">返回前台</a>
       </div>
     </div>
 

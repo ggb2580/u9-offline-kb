@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { scheduleToast } from '../../utils/toast'
 import { useRoute } from 'vue-router'
 import { fileApi } from '../../api'
 
@@ -21,7 +22,7 @@ const visibleFiles = computed(() => {
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
-  setTimeout(() => { toast.value = null }, 2600)
+  scheduleToast(() => { toast.value = null })
 }
 
 async function load() {
