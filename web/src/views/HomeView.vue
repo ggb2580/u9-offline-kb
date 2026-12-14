@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { scheduleToast } from '../utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 import KbTree from '../components/KbTree.vue'
+import SkeletonList from '../components/SkeletonList.vue'
 import { CHANNELS, useKbStore } from '../stores/kb'
 import { categoryApi, articleApi, accessApi, searchApi, securityApi } from '../api'
 
@@ -11,6 +12,7 @@ const router = useRouter()
 const store = useKbStore()
 
 const loading = ref(true)
+const booting = ref(true)
 const menuTree = ref([])
 const activeCategory = ref(null)
 const articles = ref([])
@@ -253,26 +255,30 @@ async function loadViewMode() {
 }
 
 onMounted(async () => {
-  await loadViewMode()
-  const q = route.query
-  if (q.account) {
-    try {
-      const result = await accessApi.landing({
-        account: q.account,
-        name: q.name,
-        modules: q.modules ? String(q.modules).split(',') : [],
-        moduleNames: q.moduleNames ? String(q.moduleNames).split(',') : [],
-        timestamp: q.timestamp,
-        sign: q.sign
-      })
-      store.applyLanding(result)
-      if (q.channelKey) store.channelKey = q.channelKey
-    } catch (e) {
-      showToast('U9 跳转参数处理失败：' + e.message)
+  try {
+    await loadViewMode()
+    const q = route.query
+    if (q.account) {
+      try {
+        const result = await accessApi.landing({
+          account: q.account,
+          name: q.name,
+          modules: q.modules ? String(q.modules).split(',') : [],
+          moduleNames: q.moduleNames ? String(q.moduleNames).split(',') : [],
+          timestamp: q.timestamp,
+          sign: q.sign
+        })
+        store.applyLanding(result)
+        if (q.channelKey) store.channelKey = q.channelKey
+      } catch (e) {
+        showToast('U9 跳转参数处理失败：' + e.message)
+      }
     }
+    await loadTree()
+    await loadArticles()
+  } finally {
+    booting.value = false
   }
-  await loadTree()
-  await loadArticles()
 })
 
 watch(() => store.channelKey, async () => {
@@ -313,7 +319,7 @@ watch(() => store.channelKey, async () => {
       <div id="leftPanel" class="panel" :style="westCollapsed ? { display: 'none' } : {}">
         <div class="phead">菜单列表<span class="collapse" @click="westCollapsed = true">«</span></div>
         <div class="pbody">
-          <div v-if="loading" class="empty">加载中...</div>
+          <SkeletonList v-if="booting" :rows="8" />
           <template v-else>
             <div class="row" :class="{ active: !activeCategory }" style="cursor:pointer" @click="onSelectAll">
               <span class="tw empty"></span><span class="ico folder"></span><span>全部文章</span>
@@ -327,8 +333,9 @@ watch(() => store.channelKey, async () => {
         <div class="phead">知识库<span class="x" @click="centerClosed = true">×</span></div>
         <div class="phead">目录<span class="x" @click="centerClosed = true">×</span></div>
         <div class="pbody" v-show="!centerClosed">
-          <div v-if="!dirGroups.length" class="empty">暂无目录</div>
-          <div v-for="g in dirGroups" :key="g.name">
+          <SkeletonList v-if="booting" :rows="6" />
+          <div v-else-if="!dirGroups.length" class="empty">暂无目录</div>
+          <div v-for="g in dirGroups" :key="g.name" v-show="!booting">
             <div class="row"><span class="tw">−</span><span class="ico folder"></span><span>{{ g.name }}</span></div>
             <div class="children">
               <div v-for="a in g.articles" :key="a.id" class="row" :class="{ active: activeArticleId === a.id }" @click="openArticle(a.id)">
@@ -345,10 +352,11 @@ watch(() => store.channelKey, async () => {
         </div>
         <div class="pbody" v-show="!mainClosed">
           <div id="crumb">
-            当前频道：<b>{{ channelLabel }}</b>　栏目：<b>{{ activeCategory?.name || '全部' }}</b>　文章 {{ articles.length }} / {{ articles.length }} 篇<span v-if="searched">　搜索：<b>{{ keyword }}</b></span>
+            当前频道：<b>{{ channelLabel }}</b>　栏目：<b>{{ activeCategory?.name || '全部' }}</b><span v-if="!booting">　文章 {{ articles.length }} / {{ articles.length }} 篇</span><span v-if="searched">　搜索：<b>{{ keyword }}</b></span>
           </div>
           <div id="contentArea">
-            <div v-if="searching" class="empty">搜索中...</div>
+            <SkeletonList v-if="booting" :rows="7" />
+            <div v-else-if="searching" class="empty">搜索中...</div>
             <div v-else-if="!articles.length" class="empty">没有找到匹配的文章</div>
             <template v-else-if="articleViewMode === 'SINGLE'">
               <template v-if="activeArticle">
@@ -389,7 +397,7 @@ watch(() => store.channelKey, async () => {
       <span v-if="westCollapsed" style="cursor:pointer;color:#000099" @click="westCollapsed = false">» 展开菜单</span>
       <span v-if="centerClosed" style="cursor:pointer;color:#000099;margin-left:8px" @click="centerClosed = false">» 展开目录</span>
       <span v-if="mainClosed" style="cursor:pointer;color:#000099;margin-left:8px" @click="mainClosed = false">» 展开文章</span>
-      <template v-if="!westCollapsed && !centerClosed && !mainClosed">知识库 · 界面依据原站还原 · 当前频道 {{ channelLabel }} · 文章 {{ articles.length }} 篇</template>
+      <template v-if="!westCollapsed && !centerClosed && !mainClosed">知识库 · 界面依据原站还原 · 当前频道 {{ channelLabel }}<span v-if="!booting"> · 文章 {{ articles.length }} 篇</span></template>
     </div>
     <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>

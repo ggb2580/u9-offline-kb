@@ -79,7 +79,7 @@ function toggle(i) {
 }
 
 function goFront() {
-  window.location.href = '/'
+  router.push('/')
 }
 </script>
 

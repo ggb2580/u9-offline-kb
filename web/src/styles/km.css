@@ -211,3 +211,6 @@ table.grid input[type=checkbox] { vertical-align: middle; accent-color: #3b5bdb;
 .upload-btn { display: inline-flex; align-items: center; cursor: pointer; }
 .nav-ico { display: none; }
 .highlight { background: #fef08a; color: #4a3800; padding: 0 1px; border-radius: 2px; }
+.sk-list { padding: 12px 14px; }
+.sk-line { height: 13px; border-radius: 5px; margin: 0 0 14px; background: linear-gradient(90deg, #eef1f7 25%, #f7f9fc 50%, #eef1f7 75%); background-size: 200% 100%; animation: sk-shimmer 1.2s ease-in-out infinite; }
+@keyframes sk-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
