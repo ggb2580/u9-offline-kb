@@ -86,6 +86,7 @@ const categoryName = computed(() => {
 
 const activeArticle = computed(() => articles.value.find(a => a.id === activeArticleId.value) || null)
 const activeIndex = computed(() => articles.value.findIndex(a => a.id === activeArticleId.value))
+const treeActiveId = computed(() => activeCategory.value?.id ?? activeArticle.value?.categoryId ?? null)
 
 const dirGroups = computed(() => {
   const groups = {}
@@ -309,7 +310,7 @@ watch(() => store.channelKey, async () => {
             <div class="row" :class="{ active: !activeCategory }" style="cursor:pointer" @click="onSelectAll">
               <span class="tw empty"></span><span class="ico folder"></span><span>全部文章</span>
             </div>
-            <KbTree :nodes="menuTree" :active-id="activeCategory?.id" @select="onSelectCategory" />
+            <KbTree :nodes="menuTree" :active-id="treeActiveId" @select="onSelectCategory" />
           </template>
         </div>
       </div>

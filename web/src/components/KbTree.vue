@@ -57,6 +57,7 @@ function onEnter(node) {
 function onLeave(node) {
   clearOpen(node)
   if (!hasChildren(node) || !isOpen(node)) return
+  if (containsActive(node, props.activeId)) return
   clearClose(node)
   closeTimers[node.id] = setTimeout(() => {
     expanded.value[node.id] = false
