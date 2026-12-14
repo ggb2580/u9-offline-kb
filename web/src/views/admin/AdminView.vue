@@ -42,6 +42,22 @@ const currentTop = computed(() => {
   return 'system'
 })
 
+const currentPage = computed(() => {
+  if (route.path === '/admin/articles/new') return '内容管理 / 新增文章'
+  if (/^\/admin\/articles\/\d+\/edit$/.test(route.path)) return '内容管理 / 编辑文章'
+  if (route.path === '/admin/files') {
+    return route.query.type === 'attachment' ? '资源管理 / 附件管理' : '资源管理 / 图片管理'
+  }
+  if (route.path === '/admin/security') return '系统管理 / 安全配置'
+  for (const g of menus) {
+    for (const item of g.children) {
+      if (isActive(item)) return `${g.name} / ${item.name}`
+    }
+  }
+  if (route.path.startsWith('/admin/articles')) return '内容管理 / 文章列表'
+  return '内容管理'
+})
+
 function showToast(msg) {
   toast.value = msg
   setTimeout(() => { toast.value = null }, 2000)
@@ -108,7 +124,7 @@ async function goFront() {
 
     <div id="status">
       <span v-if="navCollapsed" style="cursor:pointer;color:#000099" @click="navCollapsed = false">» 展开后台菜单</span>
-      <template v-else>知识库管理后台 · 栏目 / 文章 / 权限 / 文件管理</template>
+      <template v-else>知识库管理后台 · 当前位置：{{ currentPage }} · 修改即时生效</template>
     </div>
     <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>
