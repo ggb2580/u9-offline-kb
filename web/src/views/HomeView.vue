@@ -26,7 +26,7 @@ const navLinks = [
   { label: '基本操作', keyword: '用户操作' },
   { label: '常见问题', keyword: '常见问题' },
   { label: '报错操作', keyword: '' },
-  { label: '泛微接口', keyword: '' },
+  { label: '意见反馈', keyword: '' },
   { label: '站点导航', keyword: '站点导航' },
   { label: '帮助', keyword: '' }
 ]
