@@ -236,7 +236,7 @@ function formatText(text) {
       i++
       continue
     }
-    html += '<div class="ai-line">' + inlineMd(line) + '</div>'
+    html += '<div class="ai-line">' + inlineMd(lines[i]) + '</div>'
     i++
   }
   return html
