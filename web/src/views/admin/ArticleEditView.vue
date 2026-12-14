@@ -149,13 +149,6 @@ onBeforeUnmount(() => {
       </div>
       <div class="form-row two">
         <div>
-          <label>所属栏目 <span class="req">*</span></label>
-          <select v-model="form.categoryId" class="tb-select full">
-            <option :value="null">请选择栏目</option>
-            <option v-for="c in flatCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </div>
-        <div>
           <label>频道</label>
           <select v-model="form.channelKey" class="tb-select full" @change="onChannelChange">
             <option value="U9">U9</option>
@@ -164,6 +157,13 @@ onBeforeUnmount(() => {
             <option value="Flow">公司流程</option>
             <option value="IT">电脑系统及网络</option>
             <option value="APP">手机应用</option>
+          </select>
+        </div>
+        <div>
+          <label>所属栏目 <span class="req">*</span></label>
+          <select v-model="form.categoryId" class="tb-select full">
+            <option :value="null">请选择频道下的栏目</option>
+            <option v-for="c in flatCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
       </div>
