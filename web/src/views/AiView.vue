@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
+import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
 const STORE_KEY = 'kb_ai_sessions'
@@ -242,6 +243,28 @@ function formatText(text) {
   return html
 }
 
+function parseContent(text) {
+  const s = text == null ? '' : String(text)
+  const segments = []
+  const re = /```widget\s*\n([\s\S]*?)```/g
+  let last = 0
+  let m
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) segments.push({ type: 'text', text: s.slice(last, m.index) })
+    let payload = null
+    try { payload = JSON.parse(m[1].trim()) } catch (e) { void e }
+    if (payload && typeof payload.type === 'string') {
+      segments.push({ type: 'widget', widget: payload })
+    } else {
+      segments.push({ type: 'text', text: m[0] })
+    }
+    last = m.index + m[0].length
+  }
+  if (last < s.length) segments.push({ type: 'text', text: s.slice(last) })
+  if (!segments.length) segments.push({ type: 'text', text: '' })
+  return segments
+}
+
 async function loadMode() {
   const info = await getAiPublicConfig()
   if (!info || info.enabled === 'false') {
@@ -309,7 +332,10 @@ onMounted(() => {
           <div v-for="m in messages" :key="m.id" class="ai-msg" :class="m.role">
             <div v-if="m.role === 'assistant'" class="ai-avatar">AI</div>
             <div class="ai-bubble">
-              <div class="ai-bubble-text" v-html="formatText(m.content)"></div>
+              <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
+                <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text)"></div>
+                <AiWidget v-else :type="seg.widget.type" :data="seg.widget" />
+              </template>
               <span v-if="m.role === 'assistant' && generating && m.id === messages[messages.length - 1].id" class="ai-caret"></span>
             </div>
             <div v-if="m.role === 'user'" class="ai-user-avatar">我</div>

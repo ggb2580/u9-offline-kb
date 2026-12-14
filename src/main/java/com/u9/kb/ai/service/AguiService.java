@@ -9,6 +9,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,6 +26,44 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class AguiService {
+
+    private static final String WIDGET_GUIDE = """
+
+【交互组件输出能力】
+你可以在回答中按需插入交互组件，把数据以卡片、表格、图表等可视化形式呈现。这不是普通 Markdown，而是结构化组件，用户可以直接交互（搜索、排序、切换）。
+
+输出方式：用一个独立的代码块，语言标记固定为 widget，块内只放一个 JSON 对象，例如：
+```widget
+{"type":"kpi","items":[{"label":"出货单总数","value":"1284","trend":"+12.5%","tone":"primary"}]}
+```
+
+可用组件及 JSON 格式（type 必填，其余字段按组件填）：
+1. kpi 指标卡：{"type":"kpi","items":[{"label":"指标名","value":"1284","trend":"+12%","compare":"较上月","tone":"primary|success|warning|danger","icon":"可选emoji"}]}
+   items 建议 2-4 个。
+2. table 数据表格：{"type":"table","title":"标题","columns":["列1","列2","状态"],"rows":[["值1","值2","已完成"],["值3","值4","处理中"]]}
+   rows 是二维数组，列数与 columns 一致；最后一列若是"已完成/处理中/异常/待审核/通过/失败/警告"会自动显示彩色状态标签。
+3. barchart 柱状图：{"type":"barchart","title":"标题","labels":["1月","2月"],"values":[820,910]}
+4. linechart 折线图/面积图：{"type":"linechart","title":"标题","labels":["1月","2月"],"values":[820,910],"area":true}
+   展示趋势、走势、随时间变化时用这个；area 为 true 显示面积图，false 或省略为折线图。用户说"折线图/面积图/趋势图/走势图"都用 type=linechart，不要自己编其它名字。
+5. donut 圆环图：{"type":"donut","title":"标题","items":[{"label":"已完成","value":1117,"color":"#16a34a"},{"label":"处理中","value":144,"color":"#3b6ef6"}]}
+   展示占比、构成、分布时用这个。
+6. progress 进度条：{"type":"progress","title":"标题","items":[{"label":"本月目标","value":78,"tone":"primary"}]}
+   value 是 0-100 的数字。
+7. alert 提示条：{"type":"alert","tone":"info|success|warning|danger","title":"可选标题","text":"提示内容"}
+8. timeline 时间轴：{"type":"timeline","title":"标题","items":[{"title":"提交","desc":"说明","time":"10-28 09:12","done":true}]}
+   done 为 false 表示未完成节点。
+9. steps 步骤条：{"type":"steps","title":"标题","items":["提交","审核","出货"],"current":2}
+   current 是当前步骤序号（从 1 开始）。
+10. cards 快捷卡片：{"type":"cards","items":[{"title":"标题","desc":"说明","icon":"emoji","tag":"角标","tone":"primary"}]}
+
+使用规则：
+- 只有当用户要数据、统计、报表、清单、流程、对比，或明确要表格/图表时，才输出组件；普通知识问答用普通文字回答即可。
+- 一次回答可穿插多个组件，组件前后可配简短文字说明。
+- 数据是演示用途时可合理生成示意数据；涉及真实业务数据但你无法查询时，明确说明数据为示例。
+- 用户要求"换一种组件/换别的组件"时，从上面 10 种里选一种合适的换了输出，type 必须用上面列出的确切名称（kpi/table/barchart/linechart/donut/progress/alert/timeline/steps/cards），不要把名称写成 line、linechart2、area、pie、chart 等变体。
+- 严禁输出上面 10 种以外的 type；JSON 必须合法，不要加注释或多余文字。
+- 每个 widget 代码块必须完整开闭（```widget 开始，``` 结束），不要在一个块里放多个组件。
+""";
 
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
@@ -67,11 +107,21 @@ public class AguiService {
             send(emitter, event("RUN_FINISHED", "result", "success"), cancelled);
         } catch (Exception e) {
             if (!cancelled.get()) {
-                send(emitter, event("RUN_ERROR", "message", safeMessage(e)), cancelled);
+                send(emitter, event("RUN_ERROR", "message", friendlyError(e)), cancelled);
             }
         } finally {
             complete(emitter, cancelled);
         }
+    }
+
+    private String friendlyError(Exception e) {
+        String msg = e == null ? "" : String.valueOf(e.getMessage());
+        if (msg.toLowerCase().contains("connect timed out")
+                || msg.toLowerCase().contains("connection timed out")
+                || e instanceof java.net.http.HttpConnectTimeoutException) {
+            return "连接大模型接口超时。通常是本机 IPv6 网络栈导致的连接失败，请确认服务启动参数已加 -Djava.net.preferIPv4Stack=true（IDE 里需配到 VM options），或检查网络能否访问该接口地址。";
+        }
+        return safeMessage(e);
     }
 
     private void streamMock(AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled, String messageId)
@@ -93,10 +143,13 @@ public class AguiService {
 
     private void streamOnline(AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled, String messageId)
             throws Exception {
+        System.setProperty("java.net.preferIPv4Stack", "true");
+        System.setProperty("java.net.preferIPv4Addresses", "true");
         String baseUrl = normalizeEndpoint(configService.get("aiBaseUrl", "https://open.bigmodel.cn/api/paas/v4/chat/completions"));
         String apiKey = configService.get("aiApiKey", "");
         String model = configService.get("aiModel", "glm-4-flash");
-        String systemPrompt = configService.get("aiSystemPrompt", "你是企业知识库智能助手。");
+        String basePrompt = configService.get("aiSystemPrompt", "你是企业知识库智能助手。");
+        String systemPrompt = (basePrompt == null ? "" : basePrompt.trim()) + "\n" + WIDGET_GUIDE;
         double temperature = configService.getDouble("aiTemperature", 0.7);
         int maxTokens = configService.getInt("aiMaxTokens", 1024);
 
@@ -135,7 +188,7 @@ public class AguiService {
         }
         payload.put("messages", messages);
 
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+        HttpClient client = buildHttpClient();
         HttpRequest httpRequest = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl))
                 .timeout(Duration.ofSeconds(120))
@@ -188,6 +241,37 @@ public class AguiService {
         }
     }
 
+    private HttpClient buildHttpClient() {
+        HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15));
+        String proxy = firstNonBlank(
+                System.getenv("HTTPS_PROXY"), System.getenv("https_proxy"),
+                System.getenv("HTTP_PROXY"), System.getenv("http_proxy"));
+        if (proxy != null && !proxy.isBlank()) {
+            try {
+                URI uri = URI.create(proxy.contains("://") ? proxy : "http://" + proxy);
+                String host = uri.getHost();
+                int port = uri.getPort();
+                if (host != null && !host.isBlank()) {
+                    if (port < 0) {
+                        port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+                    }
+                    builder.proxy(ProxySelector.of(new InetSocketAddress(host, port)));
+                }
+            } catch (Exception ignore) {
+            }
+        }
+        return builder.build();
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v;
+            }
+        }
+        return null;
+    }
+
     private String normalizeEndpoint(String raw) {
         String url = raw == null ? "" : raw.trim();
         if (url.isEmpty()) {
@@ -231,11 +315,8 @@ public class AguiService {
                     "4. 财务根据供应商发票做**应付单**结算\n\n" +
                     "你可以在左侧菜单的「U9 → 供应链 → 采购管理」下查看对应的操作手册。需要我展开某一步的详细说明吗？";
         }
-        if (containsAny(lower, "报表", "统计", "查询")) {
-            return "U9 的报表分两类：\n\n" +
-                    "- **业务报表**：如采购明细表、销售统计表，在对应业务模块的「报表」菜单里\n" +
-                    "- **财务报表**：如资产负债表、利润表，在「财务管理 → 总账」下\n\n" +
-                    "查询时记得先选对**组织**和**期间**，否则会查不到数据。你想查哪一类报表？";
+        if (containsAny(lower, "报表", "统计", "查询", "数据", "表格", "图表", "出货", "导出")) {
+            return DEMO_WIDGET_REPLY;
         }
         if (containsAny(lower, "报销", "费用")) {
             return "费用报销流程一般是：\n\n" +
@@ -249,6 +330,28 @@ public class AguiService {
                 "当前未调用真实大模型，回复来自本地模拟数据，用于展示对话和流式输出效果。\n\n" +
                 "在后台「AI配置」里填入 API Key 并切换到**在线模式**，即可用真实模型回答；以后换厂商只需改地址和模型名，代码不用动。";
     }
+
+    private static final String DEMO_WIDGET_REPLY = """
+已为你查询并整理数据，下面是核心指标、明细表格和趋势分析（演示数据）：
+
+```widget
+{"type":"kpi","items":[{"label":"出货单总数","value":"1,284","trend":"+12.5%","compare":"较上月","tone":"primary","icon":"▦"},{"label":"出货总金额","value":"¥286.05万","trend":"+8.2%","compare":"较上月","tone":"success","icon":"¥"},{"label":"平均单价","value":"¥2,228","trend":"-2.1%","compare":"较上月","tone":"warning","icon":"▥"},{"label":"异常单据","value":"23","trend":"1.8%","compare":"占比","tone":"danger","icon":"!"}]}
+```
+
+```widget
+{"type":"table","title":"10月标准出货单明细","columns":["单据编号","客户名称","出货日期","金额","状态"],"rows":[["CK-202510-0001","苏州明远科技","2025-10-28","¥128,600","已完成"],["CK-202510-0002","上海恒信实业","2025-10-27","¥96,500","处理中"],["CK-202510-0003","宁波海达电子","2025-10-26","¥215,800","已完成"],["CK-202510-0004","广州天邦贸易","2025-10-24","¥52,300","异常"],["CK-202510-0005","北京中科信息","2025-10-22","¥187,400","已完成"],["CK-202510-0006","深圳前海供应链","2025-10-20","¥74,300","处理中"],["CK-202510-0007","杭州万事达实业","2025-10-18","¥156,900","已完成"]]}
+```
+
+```widget
+{"type":"barchart","title":"近12个月出货量趋势","labels":["11月","12月","1月","2月","3月","4月","5月","6月","7月","8月","9月","10月"],"values":[820,910,880,960,1020,980,1120,1050,1180,1210,1140,1284]}
+```
+
+```widget
+{"type":"donut","title":"单据状态分布","items":[{"label":"已完成","value":1117,"color":"#16a34a"},{"label":"处理中","value":144,"color":"#3b6ef6"},{"label":"异常","value":23,"color":"#ef4444"}]}
+```
+
+需要我把明细导出成 Excel，或换成进度条、时间轴、步骤条等其他形式吗？
+""";
 
     private boolean containsAny(String text, String... keys) {
         for (String key : keys) {

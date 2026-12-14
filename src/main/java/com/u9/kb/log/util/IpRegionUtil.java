@@ -19,7 +19,7 @@ public final class IpRegionUtil {
                         .asV4();
                 region = Ip2Region.create(config, null);
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
         SEARCHER = region;
     }
@@ -44,7 +44,7 @@ public final class IpRegionUtil {
         try {
             String raw = SEARCHER.search(addr);
             return format(raw);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return "未知";
         }
     }

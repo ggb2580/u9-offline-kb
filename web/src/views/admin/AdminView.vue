@@ -32,6 +32,7 @@ const menus = [
     { name: '权限授权', path: '/admin/grants' },
     { name: '安全配置', path: '/admin/security' },
     { name: 'AI配置', path: '/admin/ai' },
+    { name: '组件设计', path: '/ui-design.html', external: true },
     { name: '操作日志', path: '/admin/logs' }
   ] }
 ]
@@ -73,6 +74,10 @@ function isActive(item) {
 }
 
 function go(item) {
+  if (item.external) {
+    window.open(item.path, '_blank')
+    return
+  }
   router.push({ path: item.path, query: item.query || {} })
 }
 

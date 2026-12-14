@@ -9,6 +9,8 @@ import com.u9.kb.security.RequestPath;
 import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -24,6 +26,7 @@ import java.util.Set;
 @Order(1)
 public class OperationLogInterceptor implements HandlerInterceptor {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(OperationLogInterceptor.class);
     private static final String START_ATTR = "_op_start";
     private static final Set<String> SKIP_PATHS = new HashSet<>(Arrays.asList(
             "/api/health", "/api/security/logs", "/api/agui/run"
@@ -83,7 +86,11 @@ public class OperationLogInterceptor implements HandlerInterceptor {
             log.setRole(identity[1]);
             String clientIp = resolveIp(request);
             log.setIp(clientIp);
-            log.setIpRegion(IpRegionUtil.resolve(clientIp));
+            try {
+                log.setIpRegion(IpRegionUtil.resolve(clientIp));
+            } catch (Throwable t) {
+                log.setIpRegion("未知");
+            }
             log.setMethod(method);
             log.setPath(path);
             String[] meta = resolveMeta(path, method, finalStatus, isLogin);
@@ -100,7 +107,8 @@ public class OperationLogInterceptor implements HandlerInterceptor {
             log.setCreatedBy(identity[0]);
             log.setUpdatedBy(identity[0]);
             logService.record(log);
-        } catch (Exception ignored) {
+        } catch (Throwable e) {
+            LOGGER.warn("写入操作日志失败, path={}", request.getRequestURI(), e);
         }
     }
 

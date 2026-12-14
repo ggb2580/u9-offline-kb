@@ -8,8 +8,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @MapperScan("com.u9.kb.**.mapper")
 public class U9OfflineKbApplication {
 
-    public static void main(String[] args) {
+    static {
         System.setProperty("java.net.preferIPv4Stack", "true");
+        System.setProperty("java.net.preferIPv4Addresses", "true");
+    }
+
+    public static void main(String[] args) {
         SpringApplication.run(U9OfflineKbApplication.class, args);
     }
 
