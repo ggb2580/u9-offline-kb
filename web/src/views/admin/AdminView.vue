@@ -124,7 +124,7 @@ async function goFront() {
 
     <div id="status">
       <span v-if="navCollapsed" style="cursor:pointer;color:#000099" @click="navCollapsed = false">» 展开后台菜单</span>
-      <template v-else>知识库管理后台 · 当前位置：{{ currentPage }} · 修改即时生效</template>
+      <template v-else>知识库管理后台 · 当前位置：{{ currentPage }}</template>
     </div>
     <div id="toast" :class="{ show: !!toast }">{{ toast }}</div>
   </div>
