@@ -117,7 +117,7 @@ async function goFront() {
         </div>
       </div>
 
-      <div id="rightPanel" class="panel">
+      <div id="rightPanel" class="panel admin-scroll">
         <router-view />
       </div>
     </div>

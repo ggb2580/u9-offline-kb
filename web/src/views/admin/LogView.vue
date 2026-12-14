@@ -203,7 +203,7 @@ onMounted(load)
 .km-tag.ok { background: #dff5e4; color: #1a7f43; }
 .km-tag.fail { background: #fde8e8; color: #c03636; }
 .km-tag.blocked { background: #fff3d6; color: #a56a12; }
-.log-pager { display: flex; align-items: center; gap: 10px; padding-top: 14px; font-size: 13px; color: #7c8aa5; }
+.log-pager { display: flex; align-items: center; gap: 10px; padding: 12px 0; margin-top: 10px; font-size: 13px; color: #7c8aa5; background: #f4f6fb; position: sticky; bottom: 0; z-index: 6; border-top: 1px solid #eceff5; }
 .log-pager select { border: 1px solid #e2e8f2; border-radius: 7px; padding: 6px 8px; font-size: 13px; }
 .km-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #1e293b; color: #fff; z-index: 999; font-size: 13px; border-radius: 8px; box-shadow: 0 12px 32px rgba(16,24,40,.22); }
 .km-toast.success { background: #1a7f43; }
