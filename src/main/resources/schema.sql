@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS kb_operation_log (
     operator_name VARCHAR(100),
     role          VARCHAR(64),
     ip            VARCHAR(64),
+    ip_region     VARCHAR(64),
     method        VARCHAR(16),
     path          VARCHAR(500),
     module        VARCHAR(64),
@@ -93,6 +94,8 @@ CREATE TABLE IF NOT EXISTS kb_operation_log (
     updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
     deleted       INT          DEFAULT 0
 );
+
+ALTER TABLE kb_operation_log ADD COLUMN IF NOT EXISTS ip_region VARCHAR(64);
 
 CREATE INDEX IF NOT EXISTS idx_oplog_created ON kb_operation_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_oplog_operator ON kb_operation_log(operator);

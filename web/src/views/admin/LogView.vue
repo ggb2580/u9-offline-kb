@@ -35,6 +35,12 @@ function showToast(msg, type = '') {
 
 function fmt(v) { return v ? String(v).replace('T', ' ').slice(0, 19) : '-' }
 
+function fmtIp(v) {
+  if (!v) return '-'
+  if (v === '::1' || v === '127.0.0.1' || v === '0:0:0:0:0:0:0:1') return '127.0.0.1'
+  return v
+}
+
 async function load() {
   loading.value = true
   try {
@@ -94,7 +100,7 @@ onMounted(load)
       <h2>操作日志</h2>
       <button class="km-btn" @click="load" :disabled="loading">刷新</button>
     </div>
-    <div class="log-note">自动记录后台所有敏感操作与被拦截的访问，含操作账号、角色、来源 IP、时间、请求参数与结果。前台只读浏览不记录。</div>
+    <div class="log-note">自动记录后台所有敏感操作与被拦截的访问，含操作账号、角色、IP属地与IP地址、操作时间、请求参数与结果。前台只读浏览不记录。</div>
 
     <div class="log-filters">
       <input v-model="filters.operator" @keyup.enter="search" placeholder="操作人" />
@@ -120,10 +126,11 @@ onMounted(load)
       <table class="km-table">
         <thead>
           <tr>
-            <th style="width:150px">时间</th>
+            <th style="width:155px">操作时间</th>
             <th style="width:100px">操作人</th>
             <th style="width:90px">角色</th>
-            <th style="width:130px">来源IP</th>
+            <th style="width:110px">IP属地</th>
+            <th style="width:130px">IP地址</th>
             <th style="width:90px">模块</th>
             <th style="width:90px">操作</th>
             <th style="width:70px">方法</th>
@@ -138,7 +145,8 @@ onMounted(load)
               <td>{{ fmt(r.createdAt) }}</td>
               <td>{{ r.operator || '-' }}</td>
               <td>{{ r.role || '-' }}</td>
-              <td>{{ r.ip || '-' }}</td>
+              <td>{{ r.ipRegion || '未知' }}</td>
+              <td>{{ fmtIp(r.ip) }}</td>
               <td>{{ r.module || '-' }}</td>
               <td>{{ r.action || '-' }}</td>
               <td>{{ r.method }}</td>
@@ -147,8 +155,9 @@ onMounted(load)
               <td><span class="expand-icon">{{ expanded === r.id ? '−' : '+' }}</span></td>
             </tr>
             <tr v-if="expanded === r.id" class="detail-row">
-              <td colspan="10">
+              <td colspan="11">
                 <div class="detail-grid">
+                  <div><b>来源IP：</b>{{ fmtIp(r.ip) }}（{{ r.ipRegion || '未知' }}）</div>
                   <div><b>请求路径：</b>{{ r.method }} {{ r.path }}</div>
                   <div><b>目标：</b>{{ r.target || '-' }}</div>
                   <div><b>HTTP 状态：</b>{{ r.status }}</div>
@@ -159,7 +168,7 @@ onMounted(load)
               </td>
             </tr>
           </template>
-          <tr v-if="!rows.length"><td colspan="10" class="km-empty">{{ loading ? '加载中...' : '暂无日志' }}</td></tr>
+          <tr v-if="!rows.length"><td colspan="11" class="km-empty">{{ loading ? '加载中...' : '暂无日志' }}</td></tr>
         </tbody>
       </table>
     </div>

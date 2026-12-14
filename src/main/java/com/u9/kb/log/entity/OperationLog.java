@@ -18,6 +18,8 @@ public class OperationLog extends BaseEntity {
 
     private String ip;
 
+    private String ipRegion;
+
     private String method;
 
     private String path;

@@ -3,6 +3,7 @@ package com.u9.kb.log.interceptor;
 import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.log.entity.OperationLog;
 import com.u9.kb.log.service.OperationLogService;
+import com.u9.kb.log.util.IpRegionUtil;
 import com.u9.kb.security.RequestPath;
 import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,6 +53,9 @@ public class OperationLogInterceptor implements HandlerInterceptor {
             if (!path.startsWith("/api/") || SKIP_PATHS.contains(path)) {
                 return;
             }
+            if (request.getHeader("X-Operator") != null) {
+                return;
+            }
             String method = request.getMethod();
             int status = response.getStatus();
 
@@ -76,7 +80,9 @@ public class OperationLogInterceptor implements HandlerInterceptor {
             log.setOperator(identity[0]);
             log.setOperatorName(identity[0]);
             log.setRole(identity[1]);
-            log.setIp(resolveIp(request));
+            String clientIp = resolveIp(request);
+            log.setIp(clientIp);
+            log.setIpRegion(IpRegionUtil.resolve(clientIp));
             log.setMethod(method);
             log.setPath(path);
             String[] meta = resolveMeta(path, method, finalStatus, isLogin);
