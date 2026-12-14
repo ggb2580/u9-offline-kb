@@ -14,6 +14,22 @@ const keyword = ref('')
 const statusFilter = ref('')
 const categories = ref([])
 const toast = ref(null)
+const jumpPage = ref(null)
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
+
+function gotoJump() {
+  const p = Number(jumpPage.value)
+  if (!Number.isInteger(p) || p < 1) { showToast('请输入有效页码', 'error'); return }
+  if (p > totalPages.value) { showToast('页码超出范围（共 ' + totalPages.value + ' 页）', 'error'); return }
+  goPage(p)
+  jumpPage.value = null
+}
+
+function changeSize() {
+  current.value = 1
+  load()
+}
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
@@ -108,7 +124,6 @@ watch(() => route.query.status, () => { applyRouteStatus() })
         <option value="OFFLINE">已下架</option>
       </select>
       <button class="km-btn" @click="load">查询</button>
-      <span class="tb-total">共 {{ total }} 条</span>
     </div>
     <div class="table-wrap">
       <table class="km-table">
@@ -141,10 +156,23 @@ watch(() => route.query.status, () => { applyRouteStatus() })
         </tbody>
       </table>
     </div>
-    <div class="pager" v-if="total > size">
+    <div class="pager">
+      <span class="pager-total">共 <b>{{ total }}</b> 条 · 第 <b>{{ current }}</b> / {{ totalPages }} 页</span>
+      <select v-model.number="size" class="tb-select" @change="changeSize" title="每页条数">
+        <option :value="10">10 条/页</option>
+        <option :value="15">15 条/页</option>
+        <option :value="30">30 条/页</option>
+        <option :value="50">50 条/页</option>
+      </select>
+      <button class="km-btn" :disabled="current <= 1" @click="goPage(1)">首页</button>
       <button class="km-btn" :disabled="current <= 1" @click="goPage(current - 1)">上一页</button>
-      <span>第 {{ current }} / {{ Math.ceil(total / size) }} 页</span>
-      <button class="km-btn" :disabled="current >= Math.ceil(total / size)" @click="goPage(current + 1)">下一页</button>
+      <button class="km-btn" :disabled="current >= totalPages" @click="goPage(current + 1)">下一页</button>
+      <button class="km-btn" :disabled="current >= totalPages" @click="goPage(totalPages)">末页</button>
+      <span class="pager-jump">跳至
+        <input type="number" v-model="jumpPage" min="1" :max="totalPages" class="pager-input" @keyup.enter="gotoJump" placeholder="页码">
+        页
+      </span>
+      <button class="km-btn" @click="gotoJump">跳转</button>
     </div>
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
   </div>
