@@ -33,7 +33,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                                     String status, String keyword) {
         LambdaQueryWrapper<Article> query = buildQuery(channelKey, categoryId, status, keyword);
         long total = count(query);
-        query.orderByDesc(Article::getUpdatedAt);
+        query.orderByAsc(Article::getSortNo).orderByAsc(Article::getId);
         long safeSize = Math.min(Math.max(1, size), 1000L);
         long safeCurrent = Math.min(Math.max(1, current), 1_000_000L);
         long offset = (safeCurrent - 1) * safeSize;
@@ -160,7 +160,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
                     .or().like(Article::getKeywords, keyword));
         }
         long total = count(query);
-        query.orderByDesc(Article::getUpdatedAt);
+        query.orderByAsc(Article::getSortNo).orderByAsc(Article::getId);
         long safeSize = Math.min(Math.max(1, size), 1000L);
         long safeCurrent = Math.min(Math.max(1, current), 1_000_000L);
         long offset = (safeCurrent - 1) * safeSize;
