@@ -51,9 +51,11 @@ button, input, select, textarea { font: inherit; color: #1f2937; }
 .ico.folder:after { content: ''; position: absolute; left: 0; top: 1px; width: 7px; height: 3px; background: #f5c451; border: 1px solid #e3ae32; border-bottom: 0; border-radius: 2px 2px 0 0; }
 .ico.doc:before { content: ''; position: absolute; left: 2px; top: 1px; width: 10px; height: 12px; background: #eef2fb; border: 1px solid #b9c6e8; border-radius: 2px; }
 .ico.doc:after { content: ''; position: absolute; right: 2px; top: 1px; border-left: 4px solid transparent; border-top: 4px solid #aebbe0; }
+.node-wrap { position: relative; }
 .children { margin-left: 16px; border-left: 1px solid #eceff5; padding-left: 8px; }
 .children.hidden { display: none; }
-.children > .row:before { content: ''; position: absolute; left: -9px; top: 15px; width: 9px; border-top: 1px solid #eceff5; }
+.children > .node-wrap > .row:before { content: ''; position: absolute; left: -9px; top: 15px; width: 9px; border-top: 1px solid #eceff5; }
+.tree-enter-active, .tree-leave-active { transition: height .2s ease, opacity .18s ease; overflow: hidden; }
 #crumb { padding: 12px 18px; color: #94a3b8; border-bottom: 1px solid #eef1f7; background: #fbfcfe; font-size: 12px; }
 #contentArea { padding: 14px 22px 40px; }
 .help { padding: 4px; line-height: 1.7; }
