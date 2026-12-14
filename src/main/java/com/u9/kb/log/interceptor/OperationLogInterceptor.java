@@ -4,6 +4,7 @@ import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.log.entity.OperationLog;
 import com.u9.kb.log.service.OperationLogService;
 import com.u9.kb.log.util.IpRegionUtil;
+import com.u9.kb.log.util.LocalIpUtil;
 import com.u9.kb.security.RequestPath;
 import com.u9.kb.setting.service.SecuritySettingService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -204,7 +205,18 @@ public class OperationLogInterceptor implements HandlerInterceptor {
                     request.getHeader("X-Real-IP"),
                     request.getRemoteAddr());
         }
+        if (ip == null || isLoopback(ip)) {
+            String localIp = LocalIpUtil.getLocalIp();
+            if (localIp != null) {
+                return localIp;
+            }
+        }
         return "0:0:0:0:0:0:0:1".equals(ip) ? "::1" : ip;
+    }
+
+    private boolean isLoopback(String ip) {
+        return "::1".equals(ip) || "0:0:0:0:0:0:0:1".equals(ip)
+                || ip.equals("127.0.0.1") || ip.startsWith("127.");
     }
 
     private String truncate(String text, int max) {

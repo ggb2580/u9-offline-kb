@@ -101,6 +101,7 @@ function initEditor() {
 }
 
 async function save(status) {
+  if (saving.value) return
   if (!form.value.title.trim()) { showToast('标题不能为空', 'error'); return }
   if (!form.value.categoryId) { showToast('请选择栏目', 'error'); return }
   form.value.content = editor ? editor.getHTML() : form.value.content
@@ -178,8 +179,8 @@ onBeforeUnmount(() => {
       <div class="form-row editor-row">
         <label>正文</label>
         <div class="editor-wrap">
-          <div v-if="!editorReady" class="editor-loading">编辑器加载中...</div>
           <div id="article-editor"></div>
+          <div v-if="!editorReady" class="editor-loading">编辑器加载中...</div>
         </div>
       </div>
       <div class="form-row two">
@@ -211,6 +212,6 @@ onBeforeUnmount(() => {
 .form-panel { max-width: 1180px; }
 .editor-row { align-items: flex-start; }
 .editor-row > label { line-height: 32px; }
-.editor-wrap { flex: 1; min-width: 0; }
-.editor-loading { padding: 24px; color: #999; text-align: center; font-size: 12px; }
+.editor-wrap { flex: 1; min-width: 0; position: relative; min-height: 560px; }
+.editor-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 13px; background: #fff; border: 1px solid #e2e8f2; border-radius: 10px; box-sizing: border-box; z-index: 2; }
 </style>

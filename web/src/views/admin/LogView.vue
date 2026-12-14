@@ -37,7 +37,7 @@ function fmt(v) { return v ? String(v).replace('T', ' ').slice(0, 19) : '-' }
 
 function fmtIp(v) {
   if (!v) return '-'
-  if (v === '::1' || v === '127.0.0.1' || v === '0:0:0:0:0:0:0:1') return '127.0.0.1'
+  if (v === '::1' || v === '0:0:0:0:0:0:0:1') return '本机'
   return v
 }
 
