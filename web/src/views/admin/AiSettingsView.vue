@@ -16,6 +16,12 @@ const form = ref({
 })
 
 const PRESETS = {
+  deepseek: {
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/chat/completions',
+    model: 'deepseek-flash',
+    hint: 'DeepSeek 接口。到平台创建 API Key 填入下方。请按你的服务端实际支持的模型名填写，例如 deepseek-flash / deepseek-v4-pro，填错会在对话时返回 400 错误。'
+  },
   zhipu: {
     label: '智谱 GLM（免费）',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
@@ -176,7 +182,7 @@ onMounted(load)
       </div>
       <div class="sec-row">
         <label>模型名称</label>
-        <input type="text" v-model="form.model" @input="markDirty" placeholder="例如 glm-4-flash" />
+        <input type="text" v-model="form.model" @input="markDirty" placeholder="例如 deepseek-chat / glm-4-flash" />
       </div>
       <div class="sec-row">
         <label>API Key</label>
