@@ -93,6 +93,7 @@ public class SecuritySettingService {
         result.put("ratePerMinute", String.valueOf(getInt("ratePerMinute", 120)));
         result.put("trustProxy", String.valueOf(getBool("trustProxy", false)));
         result.put("authUsername", get("authUsername", "admin"));
+        result.put("articleViewMode", get("articleViewMode", "SINGLE"));
         return result;
     }
 }

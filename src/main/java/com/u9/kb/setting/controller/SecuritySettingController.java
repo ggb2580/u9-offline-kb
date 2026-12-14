@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -23,6 +24,13 @@ public class SecuritySettingController {
     @GetMapping
     public Result<Map<String, String>> get() {
         return Result.ok(settingService.publicMap());
+    }
+
+    @GetMapping("/display")
+    public Result<Map<String, String>> display() {
+        Map<String, String> result = new LinkedHashMap<>();
+        result.put("articleViewMode", settingService.get("articleViewMode", "SINGLE"));
+        return Result.ok(result);
     }
 
     @PutMapping

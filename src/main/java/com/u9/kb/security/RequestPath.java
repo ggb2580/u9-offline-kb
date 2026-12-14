@@ -11,7 +11,8 @@ public final class RequestPath {
         }
         if (path.equals("/api/access/landing")
                 || path.equals("/api/access/visible-categories")
-                || path.equals("/api/access/modules")) {
+                || path.equals("/api/access/modules")
+                || path.equals("/api/security/settings/display")) {
             return true;
         }
         if ("GET".equalsIgnoreCase(method)) {

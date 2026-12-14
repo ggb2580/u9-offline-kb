@@ -117,3 +117,4 @@ INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'rat
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'trustProxy', 'false', '是否信任X-Forwarded-For等代理头获取真实IP' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'trustProxy');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authUsername', 'admin', '后台登录账号' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authUsername');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authPassword', 'admin123', '后台登录密码' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authPassword');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'articleViewMode', 'SINGLE', '前台文章查看方式：SINGLE=单篇阅读，LIST=长页列表' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'articleViewMode');
