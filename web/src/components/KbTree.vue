@@ -10,16 +10,23 @@ const props = defineProps({
 const emit = defineEmits(['select'])
 const expanded = ref({})
 
-function toggle(node) {
-  expanded.value[node.id] = !isOpen(node)
+function hasChildren(node) {
+  return node.children && node.children.length > 0
+}
+
+function containsActive(node, activeId) {
+  if (activeId == null) return false
+  if (node.id === activeId) return true
+  return (node.children || []).some(child => containsActive(child, activeId))
 }
 
 function isOpen(node) {
-  return expanded.value[node.id] !== false
+  if (expanded.value[node.id] !== undefined) return expanded.value[node.id]
+  return containsActive(node, props.activeId)
 }
 
-function hasChildren(node) {
-  return node.children && node.children.length > 0
+function toggle(node) {
+  expanded.value[node.id] = !isOpen(node)
 }
 
 function onSelect(node) {
