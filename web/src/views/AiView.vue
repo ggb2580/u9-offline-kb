@@ -146,12 +146,100 @@ function goHome() {
   router.push('/')
 }
 
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function inlineMd(s) {
+  return escapeHtml(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+}
+
+function splitRow(line) {
+  let s = line.trim()
+  if (s.startsWith('|')) s = s.slice(1)
+  if (s.endsWith('|')) s = s.slice(0, -1)
+  return s.split('|').map(c => c.trim())
+}
+
+function isTableSep(line) {
+  const t = line.trim()
+  return t.includes('-') && /^\|?[\s|:-]+\|?$/.test(t)
+}
+
 function formatText(text) {
   const s = text == null ? '' : String(text)
-  const escaped = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  return escaped
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br>')
+  const lines = s.split('\n')
+  let html = ''
+  let i = 0
+  while (i < lines.length) {
+    const t = lines[i].trim()
+    if (t.startsWith('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const head = splitRow(t)
+      i += 2
+      const rows = []
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(splitRow(lines[i].trim()))
+        i++
+      }
+      html += '<table class="ai-table"><thead><tr>'
+      for (const c of head) html += '<th>' + inlineMd(c) + '</th>'
+      html += '</tr></thead><tbody>'
+      for (const r of rows) {
+        html += '<tr>'
+        for (const c of r) html += '<td>' + inlineMd(c) + '</td>'
+        html += '</tr>'
+      }
+      html += '</tbody></table>'
+      continue
+    }
+    if (t.startsWith('```')) {
+      i++
+      const buf = []
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        buf.push(lines[i])
+        i++
+      }
+      i++
+      html += '<pre class="ai-code"><code>' + escapeHtml(buf.join('\n')) + '</code></pre>'
+      continue
+    }
+    const hm = t.match(/^(#{1,6})\s+(.*)$/)
+    if (hm) {
+      const lv = hm[1].length
+      html += '<h' + lv + ' class="ai-h">' + inlineMd(hm[2]) + '</h' + lv + '>'
+      i++
+      continue
+    }
+    if (/^[-*]\s+/.test(t)) {
+      html += '<ul class="ai-ul">'
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        html += '<li>' + inlineMd(lines[i].trim().replace(/^[-*]\s+/, '')) + '</li>'
+        i++
+      }
+      html += '</ul>'
+      continue
+    }
+    if (/^\d+\.\s+/.test(t)) {
+      html += '<ol class="ai-ol">'
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        html += '<li>' + inlineMd(lines[i].trim().replace(/^\d+\.\s+/, '')) + '</li>'
+        i++
+      }
+      html += '</ol>'
+      continue
+    }
+    if (!t) {
+      html += '<div class="ai-blank"></div>'
+      i++
+      continue
+    }
+    html += '<div class="ai-line">' + inlineMd(line) + '</div>'
+    i++
+  }
+  return html
 }
 
 async function loadMode() {
