@@ -58,6 +58,15 @@ button, input, select, textarea { font: inherit; color: #000; }
 .help .Desc { color: #999; font-size: 12px; }
 .help .content { font-size: 14px; padding: 10px 0 20px 0; margin: 0 0 20px 0; border-bottom: 1px dashed #ccc; line-height: 1.7; }
 .help img { max-width: 100%; height: auto; }
+.article-nav { display: flex; align-items: center; gap: 14px; padding: 6px 5px 10px; border-bottom: 1px solid #eee; margin-bottom: 10px; font-size: 13px; }
+.article-nav .nav-btn { color: #000099; cursor: pointer; user-select: none; }
+.article-nav .nav-btn:hover { text-decoration: underline; }
+.article-nav .nav-btn.disabled { color: #bbb; cursor: default; pointer-events: none; }
+.article-nav .nav-pos { color: #999; }
+.article-list .article-list-item { padding: 9px 8px; border-bottom: 1px dashed #ddd; cursor: pointer; }
+.article-list .article-list-item:hover { background: #f7f9fc; }
+.article-list .Title { font-size: 16px; font-weight: bold; color: #000; padding: 2px 0 4px; }
+.article-list .Desc { color: #999; font-size: 12px; line-height: 1.5; }
 mark { background: #ffee88; color: #000; }
 #status { height: 22px; min-height: 22px; background: #f3f3f3; border-top: 1px solid #d8d8d8; display: flex; align-items: center; padding: 0 10px; color: #777; font-size: 11px; }
 #toast { position: fixed; right: 18px; bottom: 34px; background: #333; color: #fff; padding: 9px 14px; border-radius: 3px; display: none; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
@@ -85,8 +94,12 @@ table.grid input[type=checkbox] { vertical-align: middle; }
 .status.rejected, .km-tag.REJECTED { background: #fadcdc; color: #a32d2d; }
 .status.off, .km-tag.OFFLINE { background: #e0e0e0; color: #888; }
 .op, .km-table .ops a { color: #000099; cursor: pointer; margin-right: 8px; }
-.pager { height: 30px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 10px; color: #666; border-top: 1px solid #eee; }
-.pager button { height: 20px; border: 1px solid #ccc; background: #fff; cursor: pointer; padding: 0 7px; }
+.pager { min-height: 34px; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 6px 10px; color: #444; border-top: 1px solid #eee; }
+.pager button { height: 22px; border: 1px solid #ccc; background: #fff; cursor: pointer; padding: 0 8px; }
+.pager-total { margin-right: auto; font-size: 12px; color: #333; }
+.pager-total b { color: #c0392b; font-size: 13px; }
+.pager-jump { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.pager-input { width: 52px; height: 22px; border: 1px solid #ccc; padding: 0 5px; box-sizing: border-box; }
 .form, .form-panel { padding: 14px 18px; max-width: 900px; }
 .frow, .form-row { display: flex; align-items: flex-start; margin-bottom: 12px; }
 .flabel, .form-row > label { width: 88px; min-width: 88px; text-align: right; padding-right: 10px; color: #333; line-height: 24px; }

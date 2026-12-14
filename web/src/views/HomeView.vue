@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import KbTree from '../components/KbTree.vue'
 import { CHANNELS, useKbStore } from '../stores/kb'
-import { categoryApi, articleApi, accessApi, searchApi } from '../api'
+import { categoryApi, articleApi, accessApi, searchApi, securityApi } from '../api'
 
 const route = useRoute()
 const store = useKbStore()
@@ -21,6 +21,8 @@ const westCollapsed = ref(false)
 const centerClosed = ref(false)
 const mainClosed = ref(false)
 const pendingNavTarget = ref(null)
+const articleViewMode = ref('SINGLE')
+const activeArticleId = ref(null)
 
 const navLinks = [
   { label: '基本操作', keyword: '用户操作' },
@@ -81,6 +83,9 @@ const categoryName = computed(() => {
   walk(menuTree.value)
   return map
 })
+
+const activeArticle = computed(() => articles.value.find(a => a.id === activeArticleId.value) || null)
+const activeIndex = computed(() => articles.value.findIndex(a => a.id === activeArticleId.value))
 
 const dirGroups = computed(() => {
   const groups = {}
@@ -150,6 +155,7 @@ async function loadArticles() {
   try {
     const res = await articleApi.page(params)
     articles.value = res.records
+    activeArticleId.value = null
     searched.value = false
   } catch (e) {
     showToast(e.message)
@@ -158,6 +164,7 @@ async function loadArticles() {
 }
 
 function onSelectCategory(node) {
+  if (hasChildren(node)) return
   activeCategory.value = node
   keyword.value = ''
   loadArticles()
@@ -168,6 +175,25 @@ function onSelectAll() {
   keyword.value = ''
   searched.value = false
   loadArticles()
+}
+
+function openArticle(id) {
+  activeArticleId.value = id
+  nextTick(() => scrollToArticle(id))
+}
+
+function backToList() {
+  activeArticleId.value = null
+}
+
+function stepArticle(delta) {
+  const idx = activeIndex.value
+  const next = articles.value[idx + delta]
+  if (next) openArticle(next.id)
+}
+
+function hasChildren(node) {
+  return node.children && node.children.length > 0
 }
 
 function selectChannel(key) {
@@ -188,6 +214,7 @@ async function doSearch() {
     if (store.account) params.account = store.account
     const res = await searchApi.search(params)
     articles.value = res.records
+    activeArticleId.value = null
     searched.value = true
   } catch (e) {
     showToast(e.message)
@@ -209,7 +236,17 @@ function goAdmin() {
   window.location.href = '/admin'
 }
 
+async function loadViewMode() {
+  try {
+    const data = await securityApi.displayMode()
+    articleViewMode.value = data && data.articleViewMode === 'LIST' ? 'LIST' : 'SINGLE'
+  } catch (e) {
+    articleViewMode.value = 'SINGLE'
+  }
+}
+
 onMounted(async () => {
+  await loadViewMode()
   const q = route.query
   if (q.account) {
     try {
@@ -285,7 +322,7 @@ watch(() => store.channelKey, async () => {
           <div v-for="g in dirGroups" :key="g.name">
             <div class="row"><span class="tw">−</span><span class="ico folder"></span><span>{{ g.name }}</span></div>
             <div class="children">
-              <div v-for="a in g.articles" :key="a.id" class="row" @click="scrollToArticle(a.id)">
+              <div v-for="a in g.articles" :key="a.id" class="row" :class="{ active: activeArticleId === a.id }" @click="openArticle(a.id)">
                 <span class="tw empty"></span><span class="ico doc"></span><span v-html="highlight(a.title)"></span>
               </div>
             </div>
@@ -304,6 +341,29 @@ watch(() => store.channelKey, async () => {
           <div id="contentArea">
             <div v-if="searching" class="empty">搜索中...</div>
             <div v-else-if="!articles.length" class="empty">没有找到匹配的文章</div>
+            <template v-else-if="articleViewMode === 'SINGLE'">
+              <template v-if="activeArticle">
+                <div class="article-nav">
+                  <a class="nav-btn" @click="backToList">« 返回列表</a>
+                  <a class="nav-btn" :class="{ disabled: activeIndex <= 0 }" @click="stepArticle(-1)">‹ 上一篇</a>
+                  <span class="nav-pos">{{ activeIndex + 1 }} / {{ articles.length }}</span>
+                  <a class="nav-btn" :class="{ disabled: activeIndex >= articles.length - 1 }" @click="stepArticle(1)">下一篇 ›</a>
+                </div>
+                <div class="help">
+                  <div :id="'a_' + activeArticle.id">
+                    <div class="Title" v-html="highlight(activeArticle.title)"></div>
+                    <div class="Desc"><span v-html="highlight(activeArticle.keywords || '')"></span> : <a :href="activeArticle.sourceUrl" target="_blank" v-html="highlight((activeArticle.sourceUrl || '').split('/').pop())"></a><br><span v-html="highlight(activeArticle.summary || '')"></span></div>
+                    <div class="content" v-html="highlight(activeArticle.content || '')"></div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="article-list">
+                <div v-for="a in articles" :key="a.id" class="article-list-item" @click="openArticle(a.id)">
+                  <div class="Title" v-html="highlight(a.title)"></div>
+                  <div class="Desc"><span v-html="highlight(a.summary || '')"></span></div>
+                </div>
+              </div>
+            </template>
             <div v-else class="help">
               <div v-for="a in articles" :id="'a_' + a.id" :key="a.id">
                 <div class="Title" v-html="highlight(a.title)"></div>
