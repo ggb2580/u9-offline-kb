@@ -115,6 +115,7 @@ export const fileApi = {
 export const securityApi = {
   getSettings: () => request.get('/security/settings'),
   saveSettings: data => request.put('/security/settings', data),
+  displayMode: () => request.get('/security/settings/display'),
   logs: params => request.get('/security/logs', { params })
 }
 

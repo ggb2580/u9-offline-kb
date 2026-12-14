@@ -52,7 +52,8 @@ async function save() {
       ipAllow: form.value.ipAllow,
       ratePerMinute: String(rate),
       trustProxy: form.value.trustProxy,
-      authUsername: form.value.authUsername
+      authUsername: form.value.authUsername,
+      articleViewMode: form.value.articleViewMode
     }
     if (form.value.authPassword) {
       payload.authPassword = form.value.authPassword
@@ -108,6 +109,18 @@ onMounted(load)
         <select v-model="form.trustProxy" @change="markDirty">
           <option value="false">关闭（直连）</option>
           <option value="true">开启（有反向代理）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">前台文章查看方式</div>
+      <div class="sec-card-desc">控制知识库前台点击文章后的展示方式。单篇阅读：点文章只看这一篇，可返回列表/切换上下篇；长页列表：所有文章全文排在一页，点目录滚动定位。修改后前台刷新即可生效。</div>
+      <div class="sec-row">
+        <label>查看方式</label>
+        <select v-model="form.articleViewMode" @change="markDirty">
+          <option value="SINGLE">单篇阅读（点一篇看一篇）</option>
+          <option value="LIST">长页列表（全部文章排一页）</option>
         </select>
       </div>
     </div>
