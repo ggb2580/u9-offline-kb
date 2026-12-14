@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { streamAgui } from '../api/agui'
+import { streamAgui, getAiPublicConfig } from '../api/agui'
 
 const router = useRouter()
 const STORE_KEY = 'kb_ai_sessions'
@@ -13,6 +13,9 @@ const generating = ref(false)
 const abortController = ref(null)
 const messageList = ref(null)
 const inputEl = ref(null)
+
+const modeLabel = ref('智能问答')
+const modeTip = ref('正在连接智能体服务…')
 
 const quickQuestions = [
   '采购订单的流程是怎样的？',
@@ -151,9 +154,31 @@ function formatText(text) {
     .replace(/\n/g, '<br>')
 }
 
+async function loadMode() {
+  const info = await getAiPublicConfig()
+  if (!info || info.enabled === 'false') {
+    modeLabel.value = '已关闭'
+    modeTip.value = 'AI助手已在后台关闭，请联系管理员开启'
+    return
+  }
+  if (info.mode === 'online') {
+    if (info.apiKeySet === 'true') {
+      modeLabel.value = '在线模式 · ' + (info.model || '大模型')
+      modeTip.value = '回答由后台配置的大模型生成'
+    } else {
+      modeLabel.value = '在线模式 · 未配置密钥'
+      modeTip.value = '后台已切到在线模式但尚未填写 API Key，请管理员到「AI配置」中填写'
+    }
+  } else {
+    modeLabel.value = '演示模式 · 本地模拟'
+    modeTip.value = '当前为演示模式，回复来自本地模拟数据。可在后台「AI配置」中填入密钥切换到在线模式'
+  }
+}
+
 onMounted(() => {
   load()
   if (!sessions.value.length) newSession()
+  loadMode()
   nextTick(() => inputEl.value && inputEl.value.focus())
 })
 </script>
@@ -165,7 +190,7 @@ onMounted(() => {
       <span class="ai-title">AI 助手</span>
       <span class="ai-sub">基于知识库的智能问答</span>
       <span class="ai-spacer"></span>
-      <span class="ai-mode">演示模式 · 本地模拟</span>
+      <span class="ai-mode">{{ modeLabel }}</span>
     </header>
 
     <div class="ai-body">
@@ -216,7 +241,7 @@ onMounted(() => {
             <button v-if="generating" class="ai-stop" @click="stop">停止</button>
             <button v-else class="ai-send" @click="send()" :disabled="!input.trim()">发送</button>
           </div>
-          <div class="ai-tip">需求确定后可接入真实 AG-UI 智能体，当前为界面演示</div>
+          <div class="ai-tip">{{ modeTip }}</div>
         </div>
       </main>
     </div>

@@ -121,3 +121,13 @@ INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'tru
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authUsername', 'admin', '后台登录账号' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authUsername');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'authPassword', 'admin123', '后台登录密码' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'authPassword');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'articleViewMode', 'SINGLE', '前台文章查看方式：SINGLE=单篇阅读，LIST=长页列表' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'articleViewMode');
+
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiEnabled', 'true', '是否启用AI助手' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiEnabled');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiMode', 'mock', 'AI运行模式：mock=本地演示（无需Key），online=调用大模型API' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiMode');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiProvider', 'zhipu', '模型厂商备注，仅后台展示用' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiProvider');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiBaseUrl', 'https://open.bigmodel.cn/api/paas/v4/chat/completions', 'OpenAI兼容的对话接口地址' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiBaseUrl');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiApiKey', '', '大模型API Key，仅后端使用，不下发到前端' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiApiKey');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiModel', 'glm-4-flash', '模型名称，智谱GLM-Flash系列长期免费' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiModel');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiSystemPrompt', '你是企业知识库智能助手，回答简洁、准确、有条理。回答U9 ERP相关问题时优先依据知识库文档；不确定的内容如实说明，不要编造。', '系统提示词' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiSystemPrompt');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiTemperature', '0.7', '生成温度，0~2，越低越稳定' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiTemperature');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiMaxTokens', '1024', '单次回复最大token数' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiMaxTokens');

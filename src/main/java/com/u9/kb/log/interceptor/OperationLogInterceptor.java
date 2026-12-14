@@ -26,7 +26,7 @@ public class OperationLogInterceptor implements HandlerInterceptor {
 
     private static final String START_ATTR = "_op_start";
     private static final Set<String> SKIP_PATHS = new HashSet<>(Arrays.asList(
-            "/api/health", "/api/security/logs"
+            "/api/health", "/api/security/logs", "/api/agui/run"
     ));
 
     private final OperationLogService logService;

@@ -15,6 +15,9 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+  mvc:
+    async:
+      request-timeout: 300000
 
 mybatis-plus:
   configuration:

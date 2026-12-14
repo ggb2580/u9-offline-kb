@@ -46,7 +46,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (path.equals("/api/access/landing")
                 || path.equals("/api/access/visible-categories")
                 || path.equals("/api/access/modules")
-                || path.equals("/api/security/settings/display")) {
+                || path.equals("/api/security/settings/display")
+                || path.equals("/api/ai/public")
+                || path.equals("/api/agui/run")) {
             return true;
         }
         if ("GET".equalsIgnoreCase(method)) {

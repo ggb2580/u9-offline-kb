@@ -31,6 +31,7 @@ const menus = [
     { name: '用户管理', path: '/admin/users' },
     { name: '权限授权', path: '/admin/grants' },
     { name: '安全配置', path: '/admin/security' },
+    { name: 'AI配置', path: '/admin/ai' },
     { name: '操作日志', path: '/admin/logs' }
   ] }
 ]
@@ -49,6 +50,7 @@ const currentPage = computed(() => {
     return route.query.type === 'attachment' ? '资源管理 / 附件管理' : '资源管理 / 图片管理'
   }
   if (route.path === '/admin/security') return '系统管理 / 安全配置'
+  if (route.path === '/admin/ai') return '系统管理 / AI配置'
   for (const g of menus) {
     for (const item of g.children) {
       if (isActive(item)) return `${g.name} / ${item.name}`

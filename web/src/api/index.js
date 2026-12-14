@@ -119,4 +119,10 @@ export const securityApi = {
   logs: params => request.get('/security/logs', { params })
 }
 
+export const aiApi = {
+  getConfig: () => request.get('/ai/config'),
+  saveConfig: data => request.put('/ai/config', data),
+  publicInfo: () => request.get('/ai/public')
+}
+
 export default request
