@@ -150,23 +150,26 @@ onMounted(load)
 </template>
 
 <style scoped>
-.sec-note { background: #fffbe6; border: 1px solid #ffe58f; color: #8c6d1f; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; line-height: 1.6; }
-.sec-card { background: #fff; border: 1px solid #e5e6eb; padding: 16px 18px; margin-bottom: 14px; }
-.sec-card-title { font-weight: 700; color: #1f2329; margin-bottom: 6px; }
-.sec-card-desc { color: #646a73; font-size: 13px; line-height: 1.7; margin-bottom: 12px; }
-.sec-card textarea, .sec-card input, .sec-card select { width: 100%; max-width: 560px; box-sizing: border-box; border: 1px solid #dcdfe6; padding: 8px 10px; font-size: 14px; font-family: inherit; }
+.sec-note { background: #fff9e8; border: 1px solid #f5e3ab; color: #946a15; padding: 11px 14px; font-size: 13px; margin-bottom: 16px; line-height: 1.6; border-radius: 8px; }
+.sec-card { background: #fff; border: 1px solid #eceff5; padding: 18px 20px; margin-bottom: 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); }
+.sec-card-title { font-weight: 600; color: #1e293b; margin-bottom: 8px; font-size: 14px; }
+.sec-card-desc { color: #94a3b8; font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
+.sec-card textarea, .sec-card input, .sec-card select { width: 100%; max-width: 560px; box-sizing: border-box; border: 1px solid #e2e8f2; border-radius: 7px; padding: 9px 11px; font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
+.sec-card textarea:focus, .sec-card input:focus, .sec-card select:focus { border-color: #3b5bdb; box-shadow: 0 0 0 3px rgba(59,91,219,.1); }
 .sec-card textarea { resize: vertical; line-height: 1.6; }
-.sec-hint { color: #8f959e; font-size: 12px; margin-top: 8px; }
-.sec-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.sec-row label { width: 110px; flex-shrink: 0; color: #1f2329; font-size: 14px; }
+.sec-hint { color: #94a3b8; font-size: 12px; margin-top: 8px; }
+.sec-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.sec-row label { width: 110px; flex-shrink: 0; color: #526075; font-size: 13px; font-weight: 500; }
 .sec-row input, .sec-row select { max-width: 300px; }
-.sec-unit { color: #8f959e; font-size: 12px; }
+.sec-unit { color: #94a3b8; font-size: 12px; }
 .sec-actions { display: flex; align-items: center; gap: 14px; padding: 6px 0 20px; }
-.sec-dirty { color: #d46b08; font-size: 13px; }
-.km-btn { padding: 7px 16px; border: 1px solid #c9cdd4; background: #fff; cursor: pointer; font-size: 14px; }
-.km-btn.primary { background: #1a7f5a; color: #fff; border-color: #1a7f5a; }
-.km-btn:disabled { opacity: .6; cursor: not-allowed; }
-.km-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #323232; color: #fff; z-index: 999; font-size: 14px; }
-.km-toast.success { background: #1a7f5a; }
-.km-toast.error { background: #c0392b; }
+.sec-dirty { color: #d97706; font-size: 13px; }
+.km-btn { padding: 0 15px; height: 32px; border: 1px solid #e2e8f2; background: #fff; cursor: pointer; font-size: 13px; font-weight: 500; border-radius: 7px; color: #526075; transition: all .12s; }
+.km-btn:hover { border-color: #c7d3f0; color: #2f49b3; }
+.km-btn.primary { background: #3b5bdb; color: #fff; border-color: #3b5bdb; }
+.km-btn.primary:hover { background: #2f49b3; color: #fff; }
+.km-btn:disabled { opacity: .5; cursor: not-allowed; }
+.km-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #1e293b; color: #fff; z-index: 999; font-size: 13px; border-radius: 8px; box-shadow: 0 12px 32px rgba(16,24,40,.22); }
+.km-toast.success { background: #1a7f43; }
+.km-toast.error { background: #d64545; }
 </style>

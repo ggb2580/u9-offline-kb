@@ -10,6 +10,7 @@ const props = defineProps({
 const emit = defineEmits(['select'])
 const expanded = ref({})
 const hoverTimers = {}
+const collapseTimers = {}
 
 function hasChildren(node) {
   return node.children && node.children.length > 0
@@ -26,13 +27,26 @@ function isOpen(node) {
   return containsActive(node, props.activeId)
 }
 
+function clearTimers(node) {
+  if (hoverTimers[node.id]) {
+    clearTimeout(hoverTimers[node.id])
+    delete hoverTimers[node.id]
+  }
+  if (collapseTimers[node.id]) {
+    clearTimeout(collapseTimers[node.id])
+    delete collapseTimers[node.id]
+  }
+}
+
 function toggle(node) {
+  clearTimers(node)
   expanded.value[node.id] = !isOpen(node)
 }
 
 function onHover(node) {
-  if (!hasChildren(node) || isOpen(node)) return
-  if (hoverTimers[node.id]) clearTimeout(hoverTimers[node.id])
+  if (!hasChildren(node)) return
+  clearTimers(node)
+  if (isOpen(node)) return
   hoverTimers[node.id] = setTimeout(() => {
     expanded.value[node.id] = true
     delete hoverTimers[node.id]
@@ -40,10 +54,13 @@ function onHover(node) {
 }
 
 function onLeave(node) {
-  if (hoverTimers[node.id]) {
-    clearTimeout(hoverTimers[node.id])
-    delete hoverTimers[node.id]
-  }
+  clearTimers(node)
+  if (!hasChildren(node) || !isOpen(node)) return
+  if (containsActive(node, props.activeId)) return
+  collapseTimers[node.id] = setTimeout(() => {
+    expanded.value[node.id] = false
+    delete collapseTimers[node.id]
+  }, 300)
 }
 
 function onSelect(node) {
@@ -56,6 +73,7 @@ function onSelect(node) {
 
 onBeforeUnmount(() => {
   Object.keys(hoverTimers).forEach(k => clearTimeout(hoverTimers[k]))
+  Object.keys(collapseTimers).forEach(k => clearTimeout(collapseTimers[k]))
 })
 </script>
 
@@ -72,7 +90,7 @@ onBeforeUnmount(() => {
       <span class="ico" :class="hasChildren(node) ? 'folder' : 'doc'"></span>
       <span>{{ node.name }}</span>
     </div>
-    <div v-if="hasChildren(node) && isOpen(node)" class="children">
+    <div v-if="hasChildren(node) && isOpen(node)" class="children" @mouseenter="clearTimers(node)" @mouseleave="onLeave(node)">
       <KbTree
         :nodes="node.children"
         :active-id="activeId"

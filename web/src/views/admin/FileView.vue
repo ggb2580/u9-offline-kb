@@ -106,19 +106,19 @@ onMounted(load)
 </template>
 
 <style scoped>
-.file-list { margin-top: 10px; }
+.file-list { margin-top: 12px; background: #fff; border: 1px solid #eceff5; border-radius: 12px; overflow: hidden; }
 .fl-head, .fl-row {
   display: grid;
   grid-template-columns: 1.4fr 90px 2fr 100px;
   gap: 10px;
   align-items: center;
-  padding: 7px 10px;
-  border-bottom: 1px solid #e3e8e0;
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0f2f7;
   font-size: 12px;
 }
-.fl-head { background: #f2f5ef; font-weight: bold; color: #4a5a44; }
-.fl-row:hover { background: #f8faf6; }
+.fl-head { background: #f8fafc; font-weight: 600; color: #7c8aa5; }
+.fl-row:hover { background: #f8faff; }
 .fl-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fl-ops a { color: #2a5a9e; cursor: pointer; margin-right: 10px; }
-.fl-ops a.danger { color: #b33; }
+.fl-ops a { color: #3b5bdb; cursor: pointer; margin-right: 10px; font-weight: 500; }
+.fl-ops a.danger { color: #dc2626; }
 </style>
