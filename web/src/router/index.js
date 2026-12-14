@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '../api'
 import HomeView from '../views/HomeView.vue'
+import AiView from '../views/AiView.vue'
 import LoginView from '../views/LoginView.vue'
 import AdminView from '../views/admin/AdminView.vue'
 import ArticleListView from '../views/admin/ArticleListView.vue'
@@ -14,6 +15,7 @@ import LogView from '../views/admin/LogView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
+  { path: '/ai', name: 'ai', component: AiView },
   { path: '/login', name: 'login', component: LoginView },
   {
     path: '/admin',

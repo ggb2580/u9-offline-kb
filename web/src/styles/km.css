@@ -28,6 +28,9 @@ button, input, select, textarea { font: inherit; color: #1f2937; }
 #topRight { margin-left: auto; display: flex; align-items: center; gap: 12px; padding-right: 8px; }
 #topRight a { color: #63708a; font-weight: 500; }
 #topRight a:hover { color: #3b5bdb; }
+.ai-entry { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1px solid #d9e2fb; background: #eef2ff; color: #3b5bdb; border-radius: 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+.ai-entry:hover { background: #3b5bdb; border-color: #3b5bdb; color: #fff; box-shadow: 0 2px 8px rgba(59,91,219,.28); }
+.ai-spark { width: 13px; height: 13px; display: inline-block; background: currentColor; clip-path: polygon(50% 0, 58% 38%, 100% 46%, 58% 56%, 50% 100%, 42% 56%, 0 46%, 42% 38%); }
 .brand { font-weight: 600; font-size: 14px; margin-right: 14px; padding-right: 16px; border-right: 1px solid #e8ecf4; white-space: nowrap; color: #1f2937; }
 
 #main { flex: 1; display: flex; min-height: 0; gap: 12px; padding: 12px; }

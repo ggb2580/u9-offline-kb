@@ -1,12 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { scheduleToast } from '../utils/toast'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import KbTree from '../components/KbTree.vue'
 import { CHANNELS, useKbStore } from '../stores/kb'
 import { categoryApi, articleApi, accessApi, searchApi, securityApi } from '../api'
 
 const route = useRoute()
+const router = useRouter()
 const store = useKbStore()
 
 const loading = ref(true)
@@ -238,6 +239,10 @@ function goAdmin() {
   window.location.href = '/admin'
 }
 
+function goAi() {
+  router.push('/ai')
+}
+
 async function loadViewMode() {
   try {
     const data = await securityApi.displayMode()
@@ -298,6 +303,7 @@ watch(() => store.channelKey, async () => {
         </div>
       </div>
       <div id="topRight">
+        <button class="ai-entry" @click="goAi"><span class="ai-spark"></span>AI助手</button>
         <a @click="showToast(store.account ? '当前用户：' + (store.userName || store.account) : '当前为游客视图')">{{ store.account ? (store.userName || store.account) : '游客' }}</a>
         <a @click="goAdmin">{{ store.account ? '后台管理' : '登录' }}</a>
       </div>
