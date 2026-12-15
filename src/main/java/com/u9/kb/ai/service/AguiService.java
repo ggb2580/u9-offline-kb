@@ -67,10 +67,13 @@ public class AguiService {
 
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
+    private final com.u9.kb.knowledge.service.RetrievalService retrievalService;
 
-    public AguiService(AiConfigService configService, ObjectMapper objectMapper) {
+    public AguiService(AiConfigService configService, ObjectMapper objectMapper,
+                       com.u9.kb.knowledge.service.RetrievalService retrievalService) {
         this.configService = configService;
         this.objectMapper = objectMapper;
+        this.retrievalService = retrievalService;
     }
 
     public SseEmitter run(AguiRunRequest request) {
@@ -149,7 +152,19 @@ public class AguiService {
         String apiKey = configService.get("aiApiKey", "");
         String model = configService.get("aiModel", "glm-4-flash");
         String basePrompt = configService.get("aiSystemPrompt", "你是企业知识库智能助手。");
-        String systemPrompt = (basePrompt == null ? "" : basePrompt.trim()) + "\n" + WIDGET_GUIDE;
+        String question = lastUserMessage(request);
+        StringBuilder kbPrompt = new StringBuilder();
+        List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits = retrievalService.search(question);
+        if (!hits.isEmpty()) {
+            kbPrompt.append("\n\n【知识库检索结果】以下是从企业知识库中检索到的资料，回答时优先依据这些内容，不要编造。\n");
+            for (int i = 0; i < hits.size(); i++) {
+                com.u9.kb.knowledge.service.RetrievalService.Hit h = hits.get(i);
+                kbPrompt.append("\n--- 资料[").append(i + 1).append("] 来源：").append(h.title()).append(" ---\n")
+                        .append(h.content()).append("\n");
+            }
+            kbPrompt.append("\n【引用要求】如果回答用到了某条资料，在对应句子末尾标注 [来源N]（N为资料编号，如 [来源1]）。可标注多个。若资料与问题无关则不用标注。");
+        }
+        String systemPrompt = (basePrompt == null ? "" : basePrompt.trim()) + kbPrompt + "\n" + WIDGET_GUIDE;
         double temperature = configService.getDouble("aiTemperature", 0.7);
         int maxTokens = configService.getInt("aiMaxTokens", 1024);
 

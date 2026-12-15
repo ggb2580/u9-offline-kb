@@ -26,6 +26,9 @@ public class AiConfigService {
         result.put("systemPrompt", settingService.get("aiSystemPrompt", "你是企业知识库智能助手。"));
         result.put("temperature", settingService.get("aiTemperature", "0.7"));
         result.put("maxTokens", settingService.get("aiMaxTokens", "1024"));
+        result.put("embeddingBaseUrl", settingService.get("embeddingBaseUrl", "https://api.siliconflow.cn/v1/embeddings"));
+        result.put("embeddingModel", settingService.get("embeddingModel", "BAAI/bge-m3"));
+        result.put("embeddingApiKey", settingService.get("embeddingApiKey", ""));
         return result;
     }
 
@@ -53,6 +56,9 @@ public class AiConfigService {
         putIfPresent(mapped, values, "systemPrompt", "aiSystemPrompt");
         putIfPresent(mapped, values, "temperature", "aiTemperature");
         putIfPresent(mapped, values, "maxTokens", "aiMaxTokens");
+        putIfPresent(mapped, values, "embeddingBaseUrl", "embeddingBaseUrl");
+        putIfPresent(mapped, values, "embeddingModel", "embeddingModel");
+        putIfPresent(mapped, values, "embeddingApiKey", "embeddingApiKey");
         settingService.update(mapped);
     }
 

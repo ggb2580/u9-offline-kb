@@ -14,6 +14,10 @@ const generating = ref(false)
 const abortController = ref(null)
 const messageList = ref(null)
 const inputEl = ref(null)
+const sideCollapsed = ref(false)
+const showAllSessions = ref(false)
+const renamingId = ref(null)
+const renameText = ref('')
 
 const modeLabel = ref('智能问答')
 const modeTip = ref('正在连接智能体服务…')
@@ -28,6 +32,50 @@ const current = computed(() => sessions.value.find(s => s.id === currentId.value
 const messages = computed(() => current.value ? current.value.messages : [])
 const hasMessages = computed(() => messages.value.length > 0)
 
+const sessionTime = (s) => {
+  const last = s.messages && s.messages.length ? s.messages[s.messages.length - 1].time : 0
+  return last || s.createdAt || Date.now()
+}
+const sortedSessions = computed(() => sessions.value.slice().sort((a, b) => sessionTime(b) - sessionTime(a)))
+const SIDE_LIMIT = 6
+const visibleSessions = computed(() => showAllSessions.value ? sortedSessions.value : sortedSessions.value.slice(0, SIDE_LIMIT))
+const hiddenCount = computed(() => Math.max(0, sortedSessions.value.length - SIDE_LIMIT))
+
+function timeAgo(ts) {
+  const diff = Date.now() - Number(ts || 0)
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return '刚刚'
+  if (min < 60) return min + '分钟前'
+  const h = Math.floor(min / 60)
+  if (h < 24) return h + '小时前'
+  const d = Math.floor(h / 24)
+  if (d < 7) return d + '天前'
+  const dt = new Date(Number(ts))
+  return (dt.getMonth() + 1) + '月' + dt.getDate() + '日'
+}
+
+function toggleSide() {
+  sideCollapsed.value = !sideCollapsed.value
+  try { localStorage.setItem('kb_ai_side_collapsed', sideCollapsed.value ? '1' : '0') } catch (e) { void e }
+}
+
+function startRename(s, event) {
+  event.stopPropagation()
+  renamingId.value = s.id
+  renameText.value = s.title
+  nextTick(() => { if (inputEl.value) inputEl.value.blur() })
+}
+
+function commitRename(s) {
+  if (renamingId.value !== s.id) return
+  const t = renameText.value.trim()
+  if (t) s.title = t
+  renamingId.value = null
+  save()
+}
+
+function cancelRename() { renamingId.value = null }
+
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY)
@@ -36,7 +84,8 @@ function load() {
   } catch (e) {
     sessions.value = []
   }
-  if (sessions.value.length) currentId.value = sessions.value[0].id
+  try { sideCollapsed.value = localStorage.getItem('kb_ai_side_collapsed') === '1' } catch (e) { void e }
+  if (sessions.value.length) currentId.value = sortedSessions.value[0].id
 }
 
 function save() {
@@ -50,8 +99,9 @@ function save() {
 function newSession() {
   if (generating.value) return
   const s = { id: 's_' + Date.now(), title: '新会话', createdAt: Date.now(), messages: [] }
-  sessions.value.unshift(s)
+  sessions.value.push(s)
   currentId.value = s.id
+  showAllSessions.value = false
   save()
   nextTick(() => inputEl.value && inputEl.value.focus())
 }
@@ -60,7 +110,7 @@ function deleteSession(id, event) {
   event.stopPropagation()
   if (generating.value) return
   sessions.value = sessions.value.filter(s => s.id !== id)
-  if (currentId.value === id) currentId.value = sessions.value.length ? sessions.value[0].id : null
+  if (currentId.value === id) currentId.value = sortedSessions.value.length ? sortedSessions.value[0].id : null
   save()
 }
 
@@ -156,6 +206,7 @@ function inlineMd(s) {
   return escapeHtml(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[来源(\d+)\]/g, '<sup class="ai-cite" title="来自知识库资料 $1">$1</sup>')
 }
 
 function splitRow(line) {
@@ -305,15 +356,41 @@ onMounted(() => {
     </header>
 
     <div class="ai-body">
-      <aside class="ai-side">
-        <button class="ai-new" @click="newSession" :disabled="generating">＋ 新建会话</button>
+      <button v-if="sideCollapsed" class="ai-side-reopen" @click="toggleSide" title="展开会话列表">›</button>
+      <aside class="ai-side" :class="{ collapsed: sideCollapsed }">
+        <div class="ai-side-top">
+          <span class="ai-side-h">会话 <b>({{ sessions.length }})</b></span>
+          <button class="ai-side-fold" @click="toggleSide" title="收起侧栏">‹</button>
+        </div>
+        <button class="ai-new" @click="newSession" :disabled="generating"><span class="ai-new-plus">＋</span> 新建会话</button>
         <div class="ai-side-label">历史会话</div>
         <div class="ai-session-list">
-          <div v-for="s in sessions" :key="s.id" class="ai-session" :class="{ active: s.id === currentId }" @click="switchSession(s.id)">
-            <span class="ai-session-ico"></span>
-            <span class="ai-session-title">{{ s.title }}</span>
-            <span class="ai-session-del" @click="deleteSession(s.id, $event)">×</span>
+          <div v-for="s in visibleSessions" :key="s.id" class="ai-session" :class="{ active: s.id === currentId }" @click="switchSession(s.id)">
+            <template v-if="renamingId === s.id">
+              <input
+                v-model="renameText"
+                class="ai-rename-input"
+                @click.stop
+                @keydown.enter.prevent="commitRename(s)"
+                @keydown.esc.prevent="cancelRename"
+                @blur="commitRename(s)"
+              />
+            </template>
+            <template v-else>
+              <span class="ai-session-ico"></span>
+              <div class="ai-session-body">
+                <span class="ai-session-title">{{ s.title }}</span>
+                <span class="ai-session-time">{{ timeAgo(sessionTime(s)) }}</span>
+              </div>
+              <span class="ai-session-ops">
+                <span class="ai-session-rename" title="重命名" @click="startRename(s, $event)">✎</span>
+                <span class="ai-session-del" title="删除" @click="deleteSession(s.id, $event)">×</span>
+              </span>
+            </template>
           </div>
+          <button v-if="hiddenCount > 0" class="ai-showmore" @click="showAllSessions = !showAllSessions">
+            {{ showAllSessions ? '收起' : '查看更多 (' + hiddenCount + ')' }} <span class="ai-showmore-ar">{{ showAllSessions ? '⌃' : '⌄' }}</span>
+          </button>
           <div v-if="!sessions.length" class="ai-empty-side">暂无会话</div>
         </div>
       </aside>

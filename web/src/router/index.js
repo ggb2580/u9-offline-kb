@@ -13,6 +13,7 @@ import UserView from '../views/admin/UserView.vue'
 import SecurityView from '../views/admin/SecurityView.vue'
 import LogView from '../views/admin/LogView.vue'
 import AiSettingsView from '../views/admin/AiSettingsView.vue'
+import KnowledgeView from '../views/admin/KnowledgeView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -33,6 +34,7 @@ const routes = [
       { path: 'files', name: 'admin-files', component: FileView },
       { path: 'security', name: 'admin-security', component: SecurityView },
       { path: 'ai', name: 'admin-ai', component: AiSettingsView },
+      { path: 'knowledge', name: 'admin-knowledge', component: KnowledgeView },
       { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }

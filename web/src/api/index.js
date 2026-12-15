@@ -125,4 +125,16 @@ export const aiApi = {
   publicInfo: () => request.get('/ai/public')
 }
 
+export const knowledgeApi = {
+  list: () => request.get('/knowledge'),
+  get: id => request.get(`/knowledge/${id}`),
+  upload: file => {
+    const form = new FormData()
+    form.append('file', file)
+    return request.post('/knowledge/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
+  },
+  reindex: id => request.post(`/knowledge/${id}/reindex`, {}, { timeout: 120000 }),
+  remove: id => request.delete('/knowledge', { params: { id } })
+}
+
 export default request

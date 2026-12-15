@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS kb_category (
     deleted       INT          DEFAULT 0
 );
 
-CREATE INDEX IF NOT EXISTS idx_kb_category_parent ON kb_category(parent_id);
-CREATE INDEX IF NOT EXISTS idx_kb_category_channel ON kb_category(channel_key);
+CREATE INDEX idx_kb_category_parent ON kb_category(parent_id);
+CREATE INDEX idx_kb_category_channel ON kb_category(channel_key);
 
 CREATE TABLE IF NOT EXISTS kb_article (
     id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS kb_article (
     channel_key   VARCHAR(32)  NOT NULL,
     title         VARCHAR(200) NOT NULL,
     summary       VARCHAR(500),
-    content       CLOB,
+    content       TEXT,
     keywords      VARCHAR(200),
     cover_image   VARCHAR(500),
     source_url    VARCHAR(500),
@@ -39,9 +39,9 @@ CREATE TABLE IF NOT EXISTS kb_article (
     deleted       INT          DEFAULT 0
 );
 
-CREATE INDEX IF NOT EXISTS idx_kb_article_category ON kb_article(category_id);
-CREATE INDEX IF NOT EXISTS idx_kb_article_channel ON kb_article(channel_key);
-CREATE INDEX IF NOT EXISTS idx_kb_article_status ON kb_article(status);
+CREATE INDEX idx_kb_article_category ON kb_article(category_id);
+CREATE INDEX idx_kb_article_channel ON kb_article(channel_key);
+CREATE INDEX idx_kb_article_status ON kb_article(status);
 
 CREATE TABLE IF NOT EXISTS kb_user (
     id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS kb_user_module (
     CONSTRAINT uk_kb_user_module UNIQUE (user_id, module_code, source)
 );
 
-CREATE INDEX IF NOT EXISTS idx_kb_user_module_user ON kb_user_module(user_id);
+CREATE INDEX idx_kb_user_module_user ON kb_user_module(user_id);
 
 CREATE TABLE IF NOT EXISTS kb_operation_log (
     id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS kb_operation_log (
     module        VARCHAR(64),
     action        VARCHAR(64),
     target        VARCHAR(255),
-    detail        CLOB,
+    detail        TEXT,
     status        INT,
     success       BOOLEAN      DEFAULT TRUE,
     error_msg     VARCHAR(1000),
@@ -95,12 +95,12 @@ CREATE TABLE IF NOT EXISTS kb_operation_log (
     deleted       INT          DEFAULT 0
 );
 
-ALTER TABLE kb_operation_log ADD COLUMN IF NOT EXISTS ip_region VARCHAR(64);
 
-CREATE INDEX IF NOT EXISTS idx_oplog_created ON kb_operation_log(created_at);
-CREATE INDEX IF NOT EXISTS idx_oplog_operator ON kb_operation_log(operator);
-CREATE INDEX IF NOT EXISTS idx_oplog_ip ON kb_operation_log(ip);
-CREATE INDEX IF NOT EXISTS idx_oplog_module ON kb_operation_log(module);
+
+CREATE INDEX idx_oplog_created ON kb_operation_log(created_at);
+CREATE INDEX idx_oplog_operator ON kb_operation_log(operator);
+CREATE INDEX idx_oplog_ip ON kb_operation_log(ip);
+CREATE INDEX idx_oplog_module ON kb_operation_log(module);
 
 CREATE TABLE IF NOT EXISTS kb_security_setting (
     id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
@@ -131,3 +131,74 @@ INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiM
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiSystemPrompt', '你是企业知识库智能助手，回答简洁、准确、有条理。回答U9 ERP相关问题时优先依据知识库文档；不确定的内容如实说明，不要编造。', '系统提示词' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiSystemPrompt');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiTemperature', '0.7', '生成温度，0~2，越低越稳定' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiTemperature');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiMaxTokens', '1024', '单次回复最大token数' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiMaxTokens');
+
+CREATE TABLE IF NOT EXISTS kb_knowledge_doc (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    title         VARCHAR(255) NOT NULL,
+    file_name     VARCHAR(255),
+    file_type     VARCHAR(32),
+    file_path     VARCHAR(500),
+    source_type   VARCHAR(32)  DEFAULT 'UPLOAD',
+    summary       TEXT,
+    tags          VARCHAR(500),
+    status        VARCHAR(20)  DEFAULT 'READY',
+    chunk_count   INT          DEFAULT 0,
+    char_count    BIGINT       DEFAULT 0,
+    error_msg     VARCHAR(1000),
+    created_by    VARCHAR(64),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_by    VARCHAR(64),
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+
+CREATE INDEX idx_kb_doc_status ON kb_knowledge_doc(status);
+CREATE INDEX idx_kb_doc_deleted ON kb_knowledge_doc(deleted);
+
+CREATE TABLE IF NOT EXISTS kb_knowledge_chunk (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    doc_id        BIGINT       NOT NULL,
+    chunk_index   INT          NOT NULL,
+    content       TEXT         NOT NULL,
+    embedding     TEXT,
+    char_count    INT          DEFAULT 0,
+    revision      INT          DEFAULT 1,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+
+CREATE INDEX idx_kb_chunk_doc ON kb_knowledge_chunk(doc_id);
+CREATE INDEX idx_kb_chunk_deleted ON kb_knowledge_chunk(deleted);
+
+CREATE TABLE IF NOT EXISTS kb_knowledge_faq (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    doc_id        BIGINT,
+    question      VARCHAR(500) NOT NULL,
+    answer        TEXT,
+    source        VARCHAR(32)  DEFAULT 'AUTO',
+    enabled       INT          DEFAULT 1,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+CREATE INDEX idx_kb_faq_doc ON kb_knowledge_faq(doc_id);
+
+CREATE TABLE IF NOT EXISTS kb_ai_feedback (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    session_id    VARCHAR(64),
+    message_id    VARCHAR(64),
+    question      TEXT,
+    answer        TEXT,
+    rating        INT,
+    correction    TEXT,
+    status        VARCHAR(20)  DEFAULT 'PENDING',
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+CREATE INDEX idx_kb_feedback_status ON kb_ai_feedback(status);
+
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingBaseUrl', 'https://api.siliconflow.cn/v1/embeddings', 'Embedding向量接口地址（OpenAI兼容）' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingBaseUrl');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingModel', 'BAAI/bge-m3', 'Embedding模型名称' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingModel');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingApiKey', '', 'Embedding接口Key，留空则复用对话API Key' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingApiKey');
