@@ -100,13 +100,18 @@ public class AguiService {
 
         send(emitter, event("TEXT_MESSAGE_START", "messageId", messageId, "role", "assistant"), cancelled);
 
+        long startMs = System.currentTimeMillis();
+        java.util.List<com.u9.kb.knowledge.service.RetrievalService.Hit> sources = java.util.List.of();
         try {
             if (configService.online()) {
-                streamOnline(request, emitter, cancelled, messageId);
+                sources = streamOnline(request, emitter, cancelled, messageId);
             } else {
                 streamMock(request, emitter, cancelled, messageId);
             }
+            send(emitter, sourcesEvent(sources), cancelled);
             send(emitter, event("TEXT_MESSAGE_END", "messageId", messageId), cancelled);
+            long elapsedMs = System.currentTimeMillis() - startMs;
+            send(emitter, timingEvent(elapsedMs, sources.size()), cancelled);
             send(emitter, event("RUN_FINISHED", "result", "success"), cancelled);
         } catch (Exception e) {
             if (!cancelled.get()) {
@@ -144,7 +149,8 @@ public class AguiService {
         }
     }
 
-    private void streamOnline(AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled, String messageId)
+    private List<com.u9.kb.knowledge.service.RetrievalService.Hit> streamOnline(
+            AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled, String messageId)
             throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
         System.setProperty("java.net.preferIPv4Addresses", "true");
@@ -153,8 +159,10 @@ public class AguiService {
         String model = configService.get("aiModel", "glm-4-flash");
         String basePrompt = configService.get("aiSystemPrompt", "你是企业知识库智能助手。");
         String question = lastUserMessage(request);
+        String sessionId = request == null ? null : request.getSessionId();
+        if (sessionId == null || sessionId.isBlank() && request != null) sessionId = request.getThreadId();
         StringBuilder kbPrompt = new StringBuilder();
-        List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits = retrievalService.search(question);
+        List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits = retrievalService.search(question, sessionId);
         if (!hits.isEmpty()) {
             kbPrompt.append("\n\n【知识库检索结果】以下是从企业知识库中检索到的资料，回答时优先依据这些内容，不要编造。\n");
             for (int i = 0; i < hits.size(); i++) {
@@ -170,7 +178,7 @@ public class AguiService {
 
         if (apiKey == null || apiKey.isBlank()) {
             send(emitter, event("RUN_ERROR", "message", "尚未配置API Key，请在后台「AI配置」中填写，或切回演示模式"), cancelled);
-            return;
+            return hits;
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -216,14 +224,14 @@ public class AguiService {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String detail = readAll(response.body());
             send(emitter, event("RUN_ERROR", "message", "模型接口返回 " + response.statusCode() + "：" + abbreviate(detail, 200)), cancelled);
-            return;
+            return hits;
         }
 
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (cancelled.get()) {
-                    return;
+                    return hits;
                 }
                 if (!line.startsWith("data:")) {
                     continue;
@@ -254,6 +262,7 @@ public class AguiService {
                 }
             }
         }
+        return hits;
     }
 
     private HttpClient buildHttpClient() {
@@ -393,6 +402,27 @@ public class AguiService {
             emitter.complete();
         } catch (Exception ignore) {
         }
+    }
+
+    private String sourcesEvent(List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits) {
+        StringBuilder sb = new StringBuilder("{\"type\":\"SOURCES\",\"sources\":[");
+        for (int i = 0; i < hits.size(); i++) {
+            com.u9.kb.knowledge.service.RetrievalService.Hit h = hits.get(i);
+            if (i > 0) sb.append(',');
+            sb.append("{\"index\":").append(i + 1)
+                    .append(",\"docId\":").append(h.docId() == null ? "null" : h.docId())
+                    .append(",\"title\":\"").append(escape(h.title())).append("\"")
+                    .append(",\"fileName\":\"").append(escape(h.fileName() == null ? "" : h.fileName())).append("\"")
+                    .append(",\"fileType\":\"").append(escape(h.fileType() == null ? "" : h.fileType())).append("\"")
+                    .append(",\"sourceType\":\"").append(escape(h.sourceType() == null ? "" : h.sourceType())).append("\"")
+                    .append(",\"excerpt\":\"").append(escape(abbreviate(h.content(), 500))).append("\"}");
+        }
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    private String timingEvent(long elapsedMs, int sourceCount) {
+        return "{\"type\":\"TIMING\",\"elapsedMs\":" + elapsedMs + ",\"sourceCount\":" + sourceCount + "}";
     }
 
     private String event(String type, String... kv) {

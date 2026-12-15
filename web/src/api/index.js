@@ -133,8 +133,33 @@ export const knowledgeApi = {
     form.append('file', file)
     return request.post('/knowledge/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
   },
+  content: id => request.get(`/knowledge/${id}/content`),
+  updateContent: (id, content) => request.put(`/knowledge/${id}/content`, { content }, { timeout: 120000 }),
+  faqs: id => request.get(`/knowledge/${id}/faqs`),
+  enrich: id => request.post(`/knowledge/${id}/enrich`, {}),
   reindex: id => request.post(`/knowledge/${id}/reindex`, {}, { timeout: 120000 }),
+  search: (q, sessionId) => request.get('/knowledge/search', { params: { q, sessionId } }),
+  previewUrl: id => `/api/files/preview/doc/${id}`,
   remove: id => request.delete('/knowledge', { params: { id } })
+}
+
+export const chatFileApi = {
+  upload: (files, sessionId) => {
+    const form = new FormData()
+    files.forEach(f => form.append('files', f))
+    form.append('sessionId', sessionId)
+    return request.post('/chat/files/upload', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
+  },
+  list: sessionId => request.get('/chat/files', { params: { sessionId } }),
+  remove: (id, sessionId) => request.delete('/chat/files', { params: { id, sessionId } })
+}
+
+export const feedbackApi = {
+  submit: data => request.post('/feedback', data),
+  list: status => request.get('/feedback/list', { params: { status } }),
+  reject: id => request.post(`/feedback/${id}/reject`, {}),
+  approveDoc: id => request.post(`/feedback/${id}/approve-doc`, {}),
+  approveFaq: id => request.post(`/feedback/${id}/approve-faq`, {})
 }
 
 export default request

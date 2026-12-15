@@ -14,6 +14,7 @@ import SecurityView from '../views/admin/SecurityView.vue'
 import LogView from '../views/admin/LogView.vue'
 import AiSettingsView from '../views/admin/AiSettingsView.vue'
 import KnowledgeView from '../views/admin/KnowledgeView.vue'
+import FeedbackView from '../views/admin/FeedbackView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -35,6 +36,7 @@ const routes = [
       { path: 'security', name: 'admin-security', component: SecurityView },
       { path: 'ai', name: 'admin-ai', component: AiSettingsView },
       { path: 'knowledge', name: 'admin-knowledge', component: KnowledgeView },
+      { path: 'feedback', name: 'admin-feedback', component: FeedbackView },
       { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }

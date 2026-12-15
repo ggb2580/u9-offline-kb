@@ -17,6 +17,12 @@ public final class RequestPath {
                 || path.equals("/api/agui/run")) {
             return true;
         }
+        if (path.equals("/api/feedback") && "POST".equalsIgnoreCase(method)) {
+            return true;
+        }
+        if (path.startsWith("/api/chat/files") || path.startsWith("/api/files/preview")) {
+            return true;
+        }
         if ("GET".equalsIgnoreCase(method)) {
             return path.startsWith("/api/articles")
                     || path.startsWith("/api/categories")

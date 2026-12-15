@@ -42,6 +42,19 @@ public class KnowledgeIndexService {
         doIndex(doc, text);
     }
 
+    public String readStoredText(KnowledgeDoc doc) {
+        String path = doc.getFilePath();
+        if (path == null || path.isBlank()) throw new IllegalStateException("该文档没有可读取的原文缓存");
+        Path p = Paths.get(path);
+        if (!p.isAbsolute()) p = Paths.get(uploadDir).resolve(path).normalize();
+        if (!Files.exists(p)) throw new IllegalStateException("原文缓存文件不存在：" + p);
+        try {
+            return Files.readString(p, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            throw new IllegalStateException("读取原文失败：" + e.getMessage());
+        }
+    }
+
     public void rebuildFromStored(KnowledgeDoc doc) throws Exception {
         String path = doc.getFilePath();
         if (path == null || path.isBlank()) throw new IllegalStateException("该文档没有可重建的原文缓存");

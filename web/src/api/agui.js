@@ -24,7 +24,7 @@ export async function getAiPublicConfig() {
   }
 }
 
-async function* httpStream(messages, signal) {
+async function* httpStream(messages, signal, sessionId) {
   const token = config.token !== null ? config.token : getToken()
   const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' }
   if (token) headers.Authorization = 'Bearer ' + token
@@ -33,7 +33,7 @@ async function* httpStream(messages, signal) {
     response = await fetch(config.endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ messages, threadId: config.threadId || null }),
+      body: JSON.stringify({ messages, threadId: config.threadId || sessionId || null, sessionId: sessionId || null }),
       signal
     })
   } catch (e) {
@@ -71,6 +71,6 @@ async function* httpStream(messages, signal) {
   }
 }
 
-export function streamAgui(messages, signal) {
-  return httpStream(messages, signal)
+export function streamAgui(messages, signal, sessionId) {
+  return httpStream(messages, signal, sessionId)
 }

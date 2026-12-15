@@ -9,6 +9,12 @@ const uploading = ref(false)
 const toast = ref(null)
 const reindexingId = ref(null)
 const fileInput = ref(null)
+const editingDoc = ref(null)
+const editContent = ref('')
+const savingContent = ref(false)
+const detailDoc = ref(null)
+const detailFaqs = ref([])
+const detailLoading = ref(false)
 
 function notify(msg) {
   toast.value = msg
@@ -80,6 +86,80 @@ function pickFile() {
   if (fileInput.value) fileInput.value.click()
 }
 
+async function openEdit(doc) {
+  try {
+    editContent.value = await knowledgeApi.content(doc.id)
+    editingDoc.value = doc
+  } catch (e) {
+    notify('读取原文失败：' + e.message)
+  }
+}
+
+async function saveEdit() {
+  if (!editingDoc.value) return
+  savingContent.value = true
+  try {
+    const r = await knowledgeApi.updateContent(editingDoc.value.id, editContent.value)
+    notify(r.status === 'READY' ? '已保存并自动重建索引：' + r.chunkCount + ' 个片段' : '保存失败：' + (r.errorMsg || '未知错误'))
+    editingDoc.value = null
+    await load()
+  } catch (e) {
+    notify('保存失败：' + e.message)
+  } finally {
+    savingContent.value = false
+  }
+}
+
+async function openDetail(doc) {
+  detailDoc.value = doc
+  detailFaqs.value = []
+  detailLoading.value = true
+  try {
+    detailFaqs.value = await knowledgeApi.faqs(doc.id)
+  } catch (e) {
+    notify('加载 FAQ 失败：' + e.message)
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function regenerate(doc) {
+  try {
+    await knowledgeApi.enrich(doc.id)
+    notify('已触发摘要/FAQ 重新生成，稍后刷新查看')
+  } catch (e) {
+    notify('生成失败：' + e.message)
+  }
+}
+
+const testQuery = ref('')
+const testResults = ref(null)
+const testing = ref(false)
+const previewDoc = ref(null)
+
+async function runSearchTest() {
+  const q = testQuery.value.trim()
+  if (!q) return
+  testing.value = true
+  testResults.value = null
+  try {
+    const res = await knowledgeApi.search(q)
+    testResults.value = res
+  } catch (e) {
+    notify('检索失败：' + e.message)
+  } finally {
+    testing.value = false
+  }
+}
+
+function openPreview(doc) {
+  previewDoc.value = doc
+}
+
+function isPreviewable(fileType) {
+  return ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt'].includes((fileType || '').toLowerCase())
+}
+
 onMounted(load)
 </script>
 
@@ -138,6 +218,10 @@ onMounted(load)
             <td>{{ d.charCount || 0 }}</td>
             <td class="kw-time">{{ fmtTime(d.updatedAt) }}</td>
             <td class="kw-ops">
+              <button v-if="d.rawFilePath" class="kw-op" @click="openPreview(d)">预览</button>
+              <button class="kw-op" @click="openDetail(d)">摘要/FAQ</button>
+              <button class="kw-op" @click="openEdit(d)">编辑</button>
+              <button class="kw-op" @click="regenerate(d)">重新生成</button>
               <button class="kw-op" :disabled="reindexingId === d.id" @click="reindex(d)">
                 {{ reindexingId === d.id ? '重建中' : '重建索引' }}
               </button>
@@ -146,6 +230,80 @@ onMounted(load)
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="kw-test-panel">
+      <div class="kw-test-head">
+        <h3>检索测试</h3>
+        <p>输入问题，查看系统实际命中了哪些知识片段及得分，用于验证检索效果</p>
+      </div>
+      <div class="kw-test-bar">
+        <input v-model="testQuery" type="text" placeholder="例如：采购订单超过多少需要总经理审核？"
+               @keydown.enter="runSearchTest" />
+        <button class="kw-test-btn" :disabled="testing || !testQuery.trim()" @click="runSearchTest">
+          {{ testing ? '检索中…' : '检索' }}
+        </button>
+      </div>
+      <div v-if="testResults !== null" class="kw-test-results">
+        <div v-if="!testResults.length" class="kw-test-empty">没有命中任何片段。可尝试换个说法，或检查文档是否已就绪、Embedding 是否配置。</div>
+        <div v-for="(h, i) in testResults" :key="i" class="kw-test-item">
+          <div class="kw-test-item-head">
+            <span class="kw-test-rank">{{ i + 1 }}</span>
+            <b>{{ h.title }}</b>
+            <span class="kw-test-score">得分 {{ Number(h.score).toFixed(3) }}</span>
+          </div>
+          <div class="kw-test-excerpt">{{ h.content }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="editingDoc" class="kw-mask" @click.self="editingDoc = null">
+      <div class="kw-dialog wide">
+        <h3>编辑原文 · {{ editingDoc.title }}</h3>
+        <p>保存后会自动重新解析、切块、向量化，并重新生成摘要和 FAQ。</p>
+        <textarea v-model="editContent" class="kw-editor" spellcheck="false"></textarea>
+        <div class="kw-dialog-actions">
+          <button @click="editingDoc = null">取消</button>
+          <button class="primary" :disabled="savingContent" @click="saveEdit">{{ savingContent ? '保存中…' : '保存并重建' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="detailDoc" class="kw-mask" @click.self="detailDoc = null">
+      <div class="kw-dialog">
+        <h3>摘要与 FAQ · {{ detailDoc.title }}</h3>
+        <div class="kw-detail-sec">
+          <h4>自动摘要</h4>
+          <p class="kw-summary">{{ detailDoc.summary || '暂无摘要（可在列表点「重新生成」）' }}</p>
+        </div>
+        <div class="kw-detail-sec">
+          <h4>FAQ 问答对（{{ detailFaqs.length }}）</h4>
+          <div v-if="detailLoading" class="kw-detail-muted">加载中…</div>
+          <div v-else-if="!detailFaqs.length" class="kw-detail-muted">暂无 FAQ</div>
+          <div v-for="f in detailFaqs" :key="f.id" class="kw-faq">
+            <b>问：{{ f.question }}</b>
+            <div>答：{{ f.answer }}</div>
+          </div>
+        </div>
+        <div class="kw-dialog-actions">
+          <button @click="detailDoc = null">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="previewDoc" class="kw-mask" @click.self="previewDoc = null">
+      <div class="kw-dialog preview">
+        <h3>文件预览 · {{ previewDoc.fileName || previewDoc.title }}</h3>
+        <iframe v-if="isPreviewable(previewDoc.fileType)" :src="knowledgeApi.previewUrl(previewDoc.id)" class="kw-preview-frame"></iframe>
+        <div v-else class="kw-preview-fallback">
+          <p>该格式浏览器不支持内嵌预览，可下载后查看。</p>
+          <a :href="knowledgeApi.previewUrl(previewDoc.id) + '?download=true'" target="_blank">下载原始文件</a>
+        </div>
+        <div class="kw-dialog-actions">
+          <a v-if="isPreviewable(previewDoc.fileType)" :href="knowledgeApi.previewUrl(previewDoc.id) + '?download=true'" target="_blank" class="kw-download">下载</a>
+          <button @click="previewDoc = null">关闭</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="toast" class="kw-toast">{{ toast }}</div>
@@ -186,4 +344,44 @@ onMounted(load)
 .kw-op:disabled { opacity: .5; cursor: default; }
 .kw-danger:hover { border-color: #dc2626; color: #dc2626; }
 .kw-toast { position: fixed; right: 24px; bottom: 24px; background: #1e293b; color: #fff; font-size: 13px; padding: 12px 18px; border-radius: 8px; box-shadow: 0 6px 20px rgba(16,24,40,.2); z-index: 99; }
+.kw-mask { position: fixed; inset: 0; background: rgba(15,23,42,.5); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.kw-dialog { width: 520px; max-width: calc(100vw - 40px); background: #fff; border-radius: 14px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(15,23,42,.3); }
+.kw-dialog.wide { width: 760px; }
+.kw-dialog h3 { margin: 0 0 6px; font-size: 17px; color: #1e293b; }
+.kw-dialog p { margin: 0 0 14px; font-size: 12px; color: #94a3b8; line-height: 1.6; }
+.kw-editor { width: 100%; height: 420px; border: 1px solid #dfe5f0; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.7; color: #1f2937; resize: vertical; outline: 0; font-family: ui-monospace, Consolas, monospace; box-sizing: border-box; }
+.kw-editor:focus { border-color: #3b5bdb; }
+.kw-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.kw-dialog-actions button { height: 36px; padding: 0 18px; border: 1px solid #e2e8f0; background: #fff; color: #475569; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.kw-dialog-actions button.primary { border: 0; background: #3b5bdb; color: #fff; }
+.kw-dialog-actions button.primary:hover { background: #2f49b3; }
+.kw-dialog-actions button:disabled { opacity: .6; cursor: default; }
+.kw-detail-sec { margin-bottom: 18px; }
+.kw-detail-sec h4 { margin: 0 0 8px; font-size: 13px; color: #1e293b; }
+.kw-summary { margin: 0; font-size: 13px; color: #475569; line-height: 1.7; background: #f8fafc; padding: 12px; border-radius: 8px; }
+.kw-detail-muted { font-size: 12px; color: #94a3b8; }
+.kw-faq { border: 1px solid #eef1f6; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 12px; line-height: 1.6; }
+.kw-faq b { color: #1e293b; }
+.kw-faq div { color: #64748b; margin-top: 4px; }
+.kw-test-panel { background: #fff; border: 1px solid #e8ecf4; border-radius: 10px; padding: 18px 20px; margin-top: 18px; }
+.kw-test-head h3 { margin: 0 0 4px; font-size: 15px; color: #1e293b; }
+.kw-test-head p { margin: 0 0 14px; font-size: 12px; color: #94a3b8; }
+.kw-test-bar { display: flex; gap: 10px; }
+.kw-test-bar input { flex: 1; height: 38px; border: 1px solid #dfe5f0; border-radius: 8px; padding: 0 12px; font-size: 13px; outline: 0; }
+.kw-test-bar input:focus { border-color: #3b5bdb; }
+.kw-test-btn { height: 38px; padding: 0 20px; border: 0; background: #3b5bdb; color: #fff; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.kw-test-btn:disabled { opacity: .6; cursor: default; }
+.kw-test-results { margin-top: 16px; border-top: 1px solid #f1f4f9; padding-top: 14px; }
+.kw-test-empty { font-size: 13px; color: #94a3b8; padding: 12px 0; line-height: 1.7; }
+.kw-test-item { padding: 10px 12px; border: 1px solid #eef1f6; border-radius: 8px; margin-bottom: 8px; }
+.kw-test-item-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.kw-test-item-head b { font-size: 13px; color: #1e293b; }
+.kw-test-rank { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #3b5bdb; color: #fff; font-size: 11px; font-weight: 700; }
+.kw-test-score { margin-left: auto; font-size: 12px; color: #16a34a; }
+.kw-test-excerpt { font-size: 12px; color: #64748b; line-height: 1.7; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.kw-dialog.preview { width: 820px; max-width: calc(100vw - 48px); height: 640px; max-height: calc(100vh - 80px); display: flex; flex-direction: column; }
+.kw-preview-frame { flex: 1; width: 100%; border: 0; background: #f5f7fb; min-height: 480px; }
+.kw-preview-fallback { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #64748b; font-size: 13px; min-height: 480px; }
+.kw-preview-fallback a, .kw-download { color: #3b5bdb; text-decoration: none; font-size: 13px; }
+.kw-dialog-actions a.kw-download { margin-right: auto; }
 </style>

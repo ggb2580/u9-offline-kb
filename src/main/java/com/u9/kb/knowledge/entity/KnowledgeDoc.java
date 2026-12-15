@@ -18,6 +18,10 @@ public class KnowledgeDoc extends BaseEntity {
 
     private String filePath;
 
+    private String rawFilePath;
+
+    private String sessionId;
+
     private String sourceType;
 
     private String summary;

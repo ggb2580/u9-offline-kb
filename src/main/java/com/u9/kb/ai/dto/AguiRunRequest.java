@@ -9,6 +9,16 @@ public class AguiRunRequest {
 
     private String threadId;
 
+    private String sessionId;
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public void setSessionId(String sessionId) {
+        this.sessionId = sessionId;
+    }
+
     public List<Map<String, String>> getMessages() {
         return messages;
     }

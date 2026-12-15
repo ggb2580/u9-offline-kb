@@ -199,6 +199,10 @@ CREATE TABLE IF NOT EXISTS kb_ai_feedback (
 );
 CREATE INDEX idx_kb_feedback_status ON kb_ai_feedback(status);
 
+ALTER TABLE kb_knowledge_doc ADD COLUMN session_id VARCHAR(64) NULL COMMENT '会话ID，为空表示全局知识库';
+ALTER TABLE kb_knowledge_doc ADD COLUMN raw_file_path VARCHAR(500) NULL COMMENT '原始文件相对路径，用于在线预览';
+CREATE INDEX idx_kb_doc_session ON kb_knowledge_doc(session_id);
+
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingBaseUrl', 'https://api.siliconflow.cn/v1/embeddings', 'Embedding向量接口地址（OpenAI兼容）' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingBaseUrl');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingModel', 'BAAI/bge-m3', 'Embedding模型名称' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingModel');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingApiKey', '', 'Embedding接口Key，留空则复用对话API Key' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingApiKey');

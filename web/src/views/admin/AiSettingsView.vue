@@ -12,7 +12,10 @@ const form = ref({
   model: '',
   systemPrompt: '',
   temperature: '0.7',
-  maxTokens: '1024'
+  maxTokens: '1024',
+  embeddingBaseUrl: '',
+  embeddingModel: '',
+  embeddingApiKey: ''
 })
 
 const PRESETS = {
@@ -69,7 +72,10 @@ async function load() {
       model: data.model || '',
       systemPrompt: data.systemPrompt || '',
       temperature: data.temperature || '0.7',
-      maxTokens: data.maxTokens || '1024'
+      maxTokens: data.maxTokens || '1024',
+      embeddingBaseUrl: data.embeddingBaseUrl || '',
+      embeddingModel: data.embeddingModel || '',
+      embeddingApiKey: data.embeddingApiKey || ''
     }
     dirty.value = false
   } catch (e) {
@@ -114,7 +120,10 @@ async function save() {
       model: form.value.model.trim(),
       systemPrompt: form.value.systemPrompt,
       temperature: String(temp),
-      maxTokens: String(maxTokens)
+      maxTokens: String(maxTokens),
+      embeddingBaseUrl: form.value.embeddingBaseUrl.trim(),
+      embeddingModel: form.value.embeddingModel.trim(),
+      embeddingApiKey: form.value.embeddingApiKey.trim()
     })
     dirty.value = false
     showToast('保存成功，配置已即时生效（无需重启）', 'success')
@@ -202,8 +211,25 @@ onMounted(load)
 
     <div class="sec-card">
       <div class="sec-card-title">系统提示词</div>
-      <div class="sec-card-desc">定义助手的角色与回答风格。将来接入知识库检索后，检索到的内容会连同此提示词一起送给模型。</div>
+      <div class="sec-card-desc">定义助手的角色与回答风格。检索到的知识库内容会连同此提示词一起送给模型。</div>
       <textarea v-model="form.systemPrompt" @input="markDirty" rows="5" placeholder="你是企业知识库智能助手……"></textarea>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">向量模型（Embedding）</div>
+      <div class="sec-card-desc">用于把文档切片转成向量做语义检索。更换模型后需在「知识文档」页对文档重新重建索引。密钥留空则复用对话 API Key。</div>
+      <div class="sec-row">
+        <label>接口地址</label>
+        <input type="text" v-model="form.embeddingBaseUrl" @input="markDirty" placeholder="https://.../v1/embeddings" />
+      </div>
+      <div class="sec-row">
+        <label>模型名称</label>
+        <input type="text" v-model="form.embeddingModel" @input="markDirty" placeholder="例如 BAAI/bge-m3" />
+      </div>
+      <div class="sec-row">
+        <label>API Key</label>
+        <input type="password" v-model="form.embeddingApiKey" @input="markDirty" placeholder="留空复用对话 API Key" autocomplete="new-password" />
+      </div>
     </div>
 
     <div class="sec-actions">

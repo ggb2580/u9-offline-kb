@@ -3,8 +3,10 @@ package com.u9.kb.knowledge.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.u9.kb.knowledge.entity.KnowledgeChunk;
 import com.u9.kb.knowledge.entity.KnowledgeDoc;
+import com.u9.kb.knowledge.entity.KnowledgeFaq;
 import com.u9.kb.knowledge.mapper.KnowledgeChunkMapper;
 import com.u9.kb.knowledge.mapper.KnowledgeDocMapper;
+import com.u9.kb.knowledge.mapper.KnowledgeFaqMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -21,19 +23,37 @@ public class RetrievalService {
 
     private final KnowledgeChunkMapper chunkMapper;
     private final KnowledgeDocMapper docMapper;
+    private final KnowledgeFaqMapper faqMapper;
     private final EmbeddingService embeddingService;
 
     public RetrievalService(KnowledgeChunkMapper chunkMapper, KnowledgeDocMapper docMapper,
-                            EmbeddingService embeddingService) {
+                            KnowledgeFaqMapper faqMapper, EmbeddingService embeddingService) {
         this.chunkMapper = chunkMapper;
         this.docMapper = docMapper;
+        this.faqMapper = faqMapper;
         this.embeddingService = embeddingService;
     }
 
     public List<Hit> search(String query) {
+        return search(query, null);
+    }
+
+    public List<Hit> search(String query, String sessionId) {
         if (query == null || query.isBlank()) return List.of();
+        List<KnowledgeDoc> allowedDocs = docMapper.selectList(new LambdaQueryWrapper<KnowledgeDoc>()
+                .eq(KnowledgeDoc::getDeleted, 0)
+                .eq(KnowledgeDoc::getStatus, "READY")
+                .and(w -> w.isNull(KnowledgeDoc::getSessionId)
+                        .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
+        if (allowedDocs == null || allowedDocs.isEmpty()) return List.of();
+        java.util.Map<Long, KnowledgeDoc> docById = new HashMap<>();
+        for (KnowledgeDoc d : allowedDocs) docById.put(d.getId(), d);
+        java.util.Set<Long> allowedIds = docById.keySet();
+
         List<KnowledgeChunk> chunks = chunkMapper.selectList(
-                new LambdaQueryWrapper<KnowledgeChunk>().orderByAsc(KnowledgeChunk::getDocId, KnowledgeChunk::getChunkIndex));
+                new LambdaQueryWrapper<KnowledgeChunk>()
+                        .in(KnowledgeChunk::getDocId, allowedIds)
+                        .orderByAsc(KnowledgeChunk::getDocId, KnowledgeChunk::getChunkIndex));
         if (chunks == null || chunks.isEmpty()) return List.of();
 
         List<float[]> queryVec;
@@ -43,7 +63,6 @@ public class RetrievalService {
             queryVec = List.of();
         }
 
-        Map<Long, String> docTitles = new HashMap<>();
         List<Hit> scored = new ArrayList<>();
         for (int i = 0; i < chunks.size(); i++) {
             KnowledgeChunk c = chunks.get(i);
@@ -57,18 +76,38 @@ public class RetrievalService {
             double kwScore = keywordScore(query, c.getContent());
             double score = vecScore * 0.75 + kwScore * 0.25;
             if (score >= MIN_SCORE) {
-                String title = docTitles.computeIfAbsent(c.getDocId(), this::docTitle);
-                scored.add(new Hit(c.getId(), c.getDocId(), title, c.getContent(), score));
+                KnowledgeDoc doc = docById.get(c.getDocId());
+                scored.add(toHit(c.getId(), doc, c.getContent(), score));
             }
         }
+        List<KnowledgeFaq> faqs = faqMapper.selectList(new LambdaQueryWrapper<KnowledgeFaq>()
+                .eq(KnowledgeFaq::getEnabled, 1).eq(KnowledgeFaq::getDeleted, 0));
+        if (faqs != null) {
+            for (KnowledgeFaq faq : faqs) {
+                if (!allowedIds.contains(faq.getDocId())) continue;
+                String content = "问：" + faq.getQuestion() + "\n答：" + faq.getAnswer();
+                double kw = keywordScore(query, content);
+                double score = kw * 0.85;
+                if (score >= MIN_SCORE) {
+                    KnowledgeDoc doc = docById.get(faq.getDocId());
+                    Hit base = toHit(-faq.getId(), doc, content, score);
+                    scored.add(new Hit(base.chunkId(), base.docId(), base.title() + " · FAQ", base.content(),
+                            base.score(), base.fileName(), base.fileType(), base.rawFilePath(), base.sourceType()));
+                }
+            }
+        }
+
         scored.sort(Comparator.comparingDouble(Hit::score).reversed());
         if (scored.size() > TOP_K) return scored.subList(0, TOP_K);
         return scored;
     }
 
-    private String docTitle(Long id) {
-        KnowledgeDoc doc = docMapper.selectById(id);
-        return doc == null ? "文档" + id : doc.getTitle();
+    private Hit toHit(Long chunkId, KnowledgeDoc doc, String content, double score) {
+        if (doc == null) {
+            return new Hit(chunkId, null, "文档", content, score, null, null, null, null);
+        }
+        return new Hit(chunkId, doc.getId(), doc.getTitle(), content, score,
+                doc.getFileName(), doc.getFileType(), doc.getRawFilePath(), doc.getSourceType());
     }
 
     private float[] parseVec(String json) {
@@ -112,6 +151,7 @@ public class RetrievalService {
         return total == 0 ? 0 : (double) matched / total;
     }
 
-    public record Hit(Long chunkId, Long docId, String title, String content, double score) {
+    public record Hit(Long chunkId, Long docId, String title, String content, double score,
+                      String fileName, String fileType, String rawFilePath, String sourceType) {
     }
 }

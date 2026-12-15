@@ -32,6 +32,7 @@ const menus = [
     { name: '权限授权', path: '/admin/grants' },
     { name: '安全配置', path: '/admin/security' },
     { name: '知识文档', path: '/admin/knowledge' },
+    { name: '反馈审核', path: '/admin/feedback' },
     { name: 'AI配置', path: '/admin/ai' },
     { name: '组件设计', path: '/ui-design.html', external: true },
     { name: '操作日志', path: '/admin/logs' }
@@ -53,6 +54,7 @@ const currentPage = computed(() => {
   }
   if (route.path === '/admin/security') return '系统管理 / 安全配置'
   if (route.path === '/admin/knowledge') return '系统管理 / 知识文档'
+  if (route.path === '/admin/feedback') return '系统管理 / 反馈审核'
   if (route.path === '/admin/ai') return '系统管理 / AI配置'
   for (const g of menus) {
     for (const item of g.children) {

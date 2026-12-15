@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
+import { feedbackApi, chatFileApi } from '../api'
 import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
@@ -16,9 +17,12 @@ const messageList = ref(null)
 const inputEl = ref(null)
 const fileInputEl = ref(null)
 const attachments = ref([])
-const ATTACH_UPLOAD_ENABLED = false
+const ATTACH_UPLOAD_ENABLED = true
 const ACCEPT_FILES = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.md,.txt,.png,.jpg,.jpeg,.gif,.webp'
 const sideCollapsed = ref(false)
+const sourcePreview = ref(null)
+const filePreview = ref(null)
+const dragOver = ref(false)
 const showAllSessions = ref(false)
 const renamingId = ref(null)
 const renameText = ref('')
@@ -185,18 +189,35 @@ function removeAttachment(id) {
   attachments.value = attachments.value.filter(a => a.id !== id)
 }
 
-async function uploadAttachment(att) {
-  const form = new FormData()
-  form.append('file', att.file)
-  const token = localStorage.getItem('kb_admin_token') || ''
-  const res = await fetch('/api/knowledge/upload', {
-    method: 'POST',
-    headers: token ? { Authorization: 'Bearer ' + token } : {},
-    body: form
-  })
-  const body = await res.json()
-  if (!res.ok || (body && body.code !== 0)) throw new Error((body && body.message) || '上传失败')
-  return body.data
+async function uploadAttachments(list, sessionId) {
+  if (!list.length) return []
+  const body = await chatFileApi.upload(list.map(a => a.file), sessionId)
+  const docs = (body && body.data) || []
+  return docs
+}
+
+function previewFile(f) {
+  if (!f || !f.docId) return
+  filePreview.value = { docId: f.docId, name: f.name, fileType: (f.name.split('.').pop() || '').toLowerCase() }
+}
+
+function openSource(src) {
+  if (!src || !src.docId) return
+  sourcePreview.value = src
+}
+
+function previewUrl(docId) {
+  return `/api/files/preview/doc/${docId}`
+}
+
+function isImageType(t) {
+  return ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes((t || '').toLowerCase())
+}
+function isPdfType(t) {
+  return 'pdf' === (t || '').toLowerCase()
+}
+function scrollToSources() {
+  nextTick(() => scrollToBottom())
 }
 
 async function send(preset) {
@@ -207,23 +228,23 @@ async function send(preset) {
   const session = current.value
   input.value = ''
   attachments.value = []
-  const savedFiles = pending.map(a => ({ id: a.id, name: a.name, size: a.size, kind: a.kind, label: a.label, status: a.status }))
+  const savedFiles = pending.map(a => ({ id: a.id, name: a.name, size: a.size, kind: a.kind, label: a.label, status: 'uploading' }))
   session.messages.push({ id: 'u_' + Date.now(), role: 'user', content: text, files: savedFiles, time: Date.now() })
   if (session.messages.length === 1 || session.title === '新会话') session.title = titleFrom(text || (pending[0] && pending[0].name) || '文件')
   save()
   scrollToBottom()
 
   if (ATTACH_UPLOAD_ENABLED && pending.length) {
-    for (const att of pending) {
+    try {
+      const docs = await uploadAttachments(pending, session.id)
       const msg = session.messages[session.messages.length - 1]
-      try {
-        const doc = await uploadAttachment(att)
-        const f = (msg.files || []).find(x => x.id === att.id)
-        if (f) { f.status = 'done'; f.docId = doc && doc.id }
-      } catch (e) {
-        const f = (msg.files || []).find(x => x.id === att.id)
-        if (f) f.status = 'error'
+      for (let i = 0; i < docs.length; i++) {
+        const f = (msg.files || []).find(x => x.name === docs[i].fileName) || (msg.files || [])[i]
+        if (f) { f.status = docs[i].status === 'READY' ? 'done' : 'error'; f.docId = docs[i].id }
       }
+    } catch (e) {
+      const msg = session.messages[session.messages.length - 1]
+      ;(msg.files || []).forEach(f => { f.status = 'error' })
     }
     save()
   }
@@ -235,11 +256,11 @@ async function send(preset) {
   try {
     const history = session.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
     const queryText = text || ('请分析我上传的文件：' + pending.map(a => a.name).join('、'))
-    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), abortController.value.signal)) {
+    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), abortController.value.signal, session.id)) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
-        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now() })
+        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now(), sources: [] })
       } else if (evt.type === 'TEXT_MESSAGE_CONTENT') {
         answer += evt.delta || ''
         if (answerId) {
@@ -247,6 +268,16 @@ async function send(preset) {
           if (msg) msg.content = answer
         }
         scrollToBottom()
+      } else if (evt.type === 'SOURCES') {
+        if (answerId) {
+          const msg = session.messages.find(m => m.id === answerId)
+          if (msg) msg.sources = evt.sources || []
+        }
+      } else if (evt.type === 'TIMING') {
+        if (answerId) {
+          const msg = session.messages.find(m => m.id === answerId)
+          if (msg) { msg.elapsedMs = evt.elapsedMs; msg.sourceCount = evt.sourceCount }
+        }
       } else if (evt.type === 'RUN_ERROR') {
         if (answerId) {
           const msg = session.messages.find(m => m.id === answerId)
@@ -273,6 +304,57 @@ function stop() {
   if (abortController.value) abortController.value.abort()
 }
 
+const feedbackTarget = ref(null)
+const feedbackCorrection = ref('')
+const feedbackSending = ref(false)
+
+function questionBefore(msg) {
+  const idx = messages.value.findIndex(m => m.id === msg.id)
+  for (let i = idx - 1; i >= 0; i--) {
+    if (messages.value[i].role === 'user') return messages.value[i].content
+  }
+  return ''
+}
+
+async function rate(msg, rating) {
+  if (rating === 1) {
+    try {
+      await feedbackApi.submit({ sessionId: currentId.value, messageId: msg.id, question: questionBefore(msg), answer: msg.content, rating: 1 })
+      msg.rated = 1
+    } catch (e) { void e }
+    return
+  }
+  feedbackTarget.value = msg
+  feedbackCorrection.value = ''
+}
+
+async function submitNegative() {
+  if (!feedbackTarget.value) return
+  feedbackSending.value = true
+  try {
+    await feedbackApi.submit({
+      sessionId: currentId.value,
+      messageId: feedbackTarget.value.id,
+      question: questionBefore(feedbackTarget.value),
+      answer: feedbackTarget.value.content,
+      rating: 0,
+      correction: feedbackCorrection.value.trim()
+    })
+    feedbackTarget.value.rated = 0
+    feedbackTarget.value = null
+    save()
+  } catch (e) {
+    void e
+  } finally {
+    feedbackSending.value = false
+  }
+}
+
+function cancelNegative() {
+  feedbackTarget.value = null
+  feedbackCorrection.value = ''
+}
+
 function goHome() {
   router.push('/')
 }
@@ -282,11 +364,30 @@ function escapeHtml(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function inlineMd(s) {
+function inlineMd(s, sources) {
+  const hasSources = Array.isArray(sources) && sources.length > 0
   return escapeHtml(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[来源(\d+)\]/g, '<sup class="ai-cite" title="来自知识库资料 $1">$1</sup>')
+    .replace(/\[来源(\d+)\]/g, (full, n) => {
+      if (!hasSources) return '<sup class="ai-cite">' + n + '</sup>'
+      const src = sources[Number(n) - 1]
+      const title = src ? (src.fileName || src.title || '知识库资料') : '知识库资料'
+      return '<button type="button" class="ai-cite-btn" data-source-index="' + (Number(n) - 1) + '" title="查看来源：' + escapeHtml(title) + '">' + n + '</button>'
+    })
+}
+
+function onBubbleClick(event, msg) {
+  const btn = event.target.closest && event.target.closest('.ai-cite-btn')
+  if (btn && msg && Array.isArray(msg.sources)) {
+    const idx = Number(btn.getAttribute('data-source-index'))
+    const src = msg.sources[idx]
+    if (src) { openSource(src); return }
+  }
+  const fcard = event.target.closest && event.target.closest('.ai-file-card[data-doc-id]')
+  if (fcard) {
+    previewFile({ docId: Number(fcard.getAttribute('data-doc-id')), name: fcard.getAttribute('data-file-name') || '' })
+  }
 }
 
 function splitRow(line) {
@@ -301,7 +402,7 @@ function isTableSep(line) {
   return t.includes('-') && /^\|?[\s|:-]+\|?$/.test(t)
 }
 
-function formatText(text) {
+function formatText(text, sources) {
   const s = text == null ? '' : String(text)
   const lines = s.split('\n')
   let html = ''
@@ -317,11 +418,11 @@ function formatText(text) {
         i++
       }
       html += '<table class="ai-table"><thead><tr>'
-      for (const c of head) html += '<th>' + inlineMd(c) + '</th>'
+      for (const c of head) html += '<th>' + inlineMd(c, sources) + '</th>'
       html += '</tr></thead><tbody>'
       for (const r of rows) {
         html += '<tr>'
-        for (const c of r) html += '<td>' + inlineMd(c) + '</td>'
+        for (const c of r) html += '<td>' + inlineMd(c, sources) + '</td>'
         html += '</tr>'
       }
       html += '</tbody></table>'
@@ -341,14 +442,14 @@ function formatText(text) {
     const hm = t.match(/^(#{1,6})\s+(.*)$/)
     if (hm) {
       const lv = hm[1].length
-      html += '<h' + lv + ' class="ai-h">' + inlineMd(hm[2]) + '</h' + lv + '>'
+      html += '<h' + lv + ' class="ai-h">' + inlineMd(hm[2], sources) + '</h' + lv + '>'
       i++
       continue
     }
     if (/^[-*]\s+/.test(t)) {
       html += '<ul class="ai-ul">'
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        html += '<li>' + inlineMd(lines[i].trim().replace(/^[-*]\s+/, '')) + '</li>'
+        html += '<li>' + inlineMd(lines[i].trim().replace(/^[-*]\s+/, ''), sources) + '</li>'
         i++
       }
       html += '</ul>'
@@ -357,7 +458,7 @@ function formatText(text) {
     if (/^\d+\.\s+/.test(t)) {
       html += '<ol class="ai-ol">'
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        html += '<li>' + inlineMd(lines[i].trim().replace(/^\d+\.\s+/, '')) + '</li>'
+        html += '<li>' + inlineMd(lines[i].trim().replace(/^\d+\.\s+/, ''), sources) + '</li>'
         i++
       }
       html += '</ol>'
@@ -368,7 +469,7 @@ function formatText(text) {
       i++
       continue
     }
-    html += '<div class="ai-line">' + inlineMd(lines[i]) + '</div>'
+    html += '<div class="ai-line">' + inlineMd(lines[i], sources) + '</div>'
     i++
   }
   return html
@@ -488,22 +589,40 @@ onMounted(() => {
 
           <div v-for="m in messages" :key="m.id" class="ai-msg" :class="m.role">
             <div v-if="m.role === 'assistant'" class="ai-avatar">AI</div>
-            <div class="ai-bubble">
+            <div class="ai-bubble" @click="onBubbleClick($event, m)">
               <div v-if="m.files && m.files.length" class="ai-sent-files">
-                <div v-for="f in m.files" :key="f.id" class="ai-file-card" :class="'fk-' + f.kind">
+                <div v-for="f in m.files" :key="f.id" class="ai-file-card" :class="'fk-' + f.kind"
+                     :data-doc-id="f.docId || ''" :data-file-name="f.name"
+                     :style="f.docId ? 'cursor:pointer' : ''">
                   <span class="ai-file-ico">{{ f.label }}</span>
                   <span class="ai-file-name" :title="f.name">{{ f.name }}</span>
                   <span class="ai-file-size">{{ formatSize(f.size) }}</span>
-                  <span v-if="f.status === 'done'" class="ai-file-state ok">已入库</span>
+                  <span v-if="f.status === 'done'" class="ai-file-state ok">可预览</span>
                   <span v-else-if="f.status === 'error'" class="ai-file-state err">上传失败</span>
-                  <span v-else-if="ATTACH_UPLOAD_ENABLED" class="ai-file-state">待上传</span>
+                  <span v-else-if="f.status === 'uploading'" class="ai-file-state">解析中…</span>
                 </div>
               </div>
               <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
-                <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text)"></div>
+                <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text, m.sources)"></div>
                 <AiWidget v-else :type="seg.widget.type" :data="seg.widget" />
               </template>
               <span v-if="m.role === 'assistant' && generating && m.id === messages[messages.length - 1].id" class="ai-caret"></span>
+              <div v-if="m.role === 'assistant' && !generating && m.elapsedMs" class="ai-meta">
+                <span class="ai-meta-time">⏱ {{ (m.elapsedMs / 1000).toFixed(1) }}s</span>
+                <span v-if="m.sources && m.sources.length" class="ai-meta-src" @click="scrollToSources(m)">
+                  {{ m.sources.length }} 个来源
+                </span>
+              </div>
+              <div v-if="m.role === 'assistant' && !generating && m.sources && m.sources.length" class="ai-source-list">
+                <button v-for="(s, si) in m.sources" :key="si" class="ai-source-chip" @click.stop="openSource(s)">
+                  <span class="ai-source-no">{{ si + 1 }}</span>
+                  <span class="ai-source-name">{{ s.fileName || s.title }}</span>
+                </button>
+              </div>
+              <div v-if="m.role === 'assistant' && !generating && m.content" class="ai-feedback">
+                <button class="ai-fb-btn" :class="{ on: m.rated === 1 }" title="有帮助" @click="rate(m, 1)">👍</button>
+                <button class="ai-fb-btn" :class="{ on: m.rated === 0 }" title="有问题" @click="rate(m, 0)">👎</button>
+              </div>
             </div>
             <div v-if="m.role === 'user'" class="ai-user-avatar">我</div>
           </div>
@@ -539,6 +658,64 @@ onMounted(() => {
           <div class="ai-tip">{{ modeTip }}</div>
         </div>
       </main>
+    </div>
+
+    <div v-if="feedbackTarget" class="ai-fb-mask" @click.self="cancelNegative">
+      <div class="ai-fb-dialog">
+        <h3>反馈这个问题</h3>
+        <p>你的反馈会进入后台审核队列，审核通过后才会作为知识沉淀，不会直接污染知识库。</p>
+        <label>哪里可以改进？（可选）</label>
+        <textarea v-model="feedbackCorrection" rows="4" placeholder="例如：正确答案应该是…… / 资料里的金额是 20 万元而不是 10 万"></textarea>
+        <div class="ai-fb-actions">
+          <button @click="cancelNegative">取消</button>
+          <button class="primary" :disabled="feedbackSending" @click="submitNegative">{{ feedbackSending ? '提交中…' : '提交反馈' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="sourcePreview" class="ai-fb-mask" @click.self="sourcePreview = null">
+      <div class="ai-preview-dialog">
+        <div class="ai-preview-head">
+          <div>
+            <h3>{{ sourcePreview.fileName || sourcePreview.title }}</h3>
+            <p>来源 · {{ sourcePreview.title }}</p>
+          </div>
+          <button class="ai-preview-close" @click="sourcePreview = null">×</button>
+        </div>
+        <div class="ai-preview-body">
+          <iframe v-if="isPdfType(sourcePreview.fileType) || isImageType(sourcePreview.fileType)"
+                  :src="previewUrl(sourcePreview.docId)" class="ai-preview-frame"></iframe>
+          <div v-else class="ai-preview-text">
+            <div class="ai-preview-label">命中的原文片段</div>
+            <pre>{{ sourcePreview.excerpt }}</pre>
+          </div>
+        </div>
+        <div class="ai-preview-foot">
+          <a :href="previewUrl(sourcePreview.docId) + '?download=true'" target="_blank">下载原始文件</a>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="filePreview" class="ai-fb-mask" @click.self="filePreview = null">
+      <div class="ai-preview-dialog">
+        <div class="ai-preview-head">
+          <div>
+            <h3>{{ filePreview.name }}</h3>
+            <p>会话文件预览</p>
+          </div>
+          <button class="ai-preview-close" @click="filePreview = null">×</button>
+        </div>
+        <div class="ai-preview-body">
+          <iframe v-if="isPdfType(filePreview.fileType) || isImageType(filePreview.fileType)"
+                  :src="previewUrl(filePreview.docId)" class="ai-preview-frame"></iframe>
+          <div v-else class="ai-preview-text">
+            <div class="ai-preview-label">该文件格式浏览器不支持内嵌预览，请下载查看</div>
+          </div>
+        </div>
+        <div class="ai-preview-foot">
+          <a :href="previewUrl(filePreview.docId) + '?download=true'" target="_blank">下载原始文件</a>
+        </div>
+      </div>
     </div>
   </div>
 </template>
