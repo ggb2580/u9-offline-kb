@@ -68,6 +68,22 @@ public class KnowledgeController {
         return Result.ok(knowledgeService.faqs(id));
     }
 
+    @GetMapping("/{id}/chunks")
+    public Result<List<com.u9.kb.knowledge.entity.KnowledgeChunk>> chunks(@PathVariable Long id) {
+        return Result.ok(knowledgeService.chunks(id));
+    }
+
+    @PostMapping("/{id}/faqs")
+    public Result<KnowledgeFaq> saveFaq(@PathVariable Long id, @RequestBody KnowledgeFaq faq) {
+        return Result.ok(knowledgeService.saveFaq(id, faq));
+    }
+
+    @DeleteMapping("/faqs/{faqId}")
+    public Result<Void> deleteFaq(@PathVariable Long faqId) {
+        knowledgeService.deleteFaq(faqId);
+        return Result.ok();
+    }
+
     @PostMapping("/{id}/enrich")
     public Result<Void> enrich(@PathVariable Long id) {
         knowledgeService.enrich(id);
@@ -77,6 +93,11 @@ public class KnowledgeController {
     @PostMapping("/{id}/reindex")
     public Result<KnowledgeDoc> reindex(@PathVariable Long id) {
         return Result.ok(knowledgeService.reindex(id, true));
+    }
+
+    @PostMapping("/{id}/reembed")
+    public Result<KnowledgeDoc> reembed(@PathVariable Long id) {
+        return Result.ok(knowledgeService.reembed(id));
     }
 
     @DeleteMapping

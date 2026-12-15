@@ -35,4 +35,22 @@ public class KnowledgeDoc extends BaseEntity {
     private Long charCount;
 
     private String errorMsg;
+
+    private Long kbId;
+
+    private String parseStatus;
+
+    private String enableStatus;
+
+    private String summaryStatus;
+
+    private Integer pendingSubtasks;
+
+    private String fileHash;
+
+    private Long fileSize;
+
+    private java.time.LocalDateTime processedAt;
+
+    private String customMetadata;
 }

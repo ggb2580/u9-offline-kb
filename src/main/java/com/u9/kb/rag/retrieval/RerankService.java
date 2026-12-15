@@ -1,0 +1,154 @@
+package com.u9.kb.rag.retrieval;
+
+import com.u9.kb.ai.service.AiConfigService;
+import com.u9.kb.knowledge.service.LlmClient;
+import com.u9.kb.rag.RagConstants;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class RerankService {
+
+    private final LlmClient llmClient;
+    private final AiConfigService configService;
+    private final ObjectMapper objectMapper;
+
+    public RerankService(LlmClient llmClient, AiConfigService configService, ObjectMapper objectMapper) {
+        this.llmClient = llmClient;
+        this.configService = configService;
+        this.objectMapper = objectMapper;
+    }
+
+    public record RerankResult(List<ScoredChunk> results, String outcome, double effectiveThreshold) {
+    }
+
+    public RerankResult rerank(String query, List<ScoredChunk> candidates, RetrievalConfig cfg) {
+        List<ScoredChunk> pool = new ArrayList<>(candidates);
+        if (pool.size() > RagConstants.RERANK_MAX_CANDIDATES) {
+            pool.sort(Comparator.comparingDouble(ScoredChunk::getScore).reversed());
+            pool = new ArrayList<>(pool.subList(0, RagConstants.RERANK_MAX_CANDIDATES));
+        }
+        int topK = cfg.effectiveRerankTopK();
+        double threshold = cfg.effectiveRerankThreshold();
+
+        Map<Integer, Double> modelScores = scoreWithLLM(query, pool);
+        if (modelScores == null || modelScores.isEmpty()) {
+            List<ScoredChunk> fallback = new ArrayList<>(pool);
+            fallback.sort(Comparator.comparingDouble(ScoredChunk::getScore).reversed());
+            if (fallback.size() > topK) {
+                fallback = new ArrayList<>(fallback.subList(0, topK));
+            }
+            return new RerankResult(fallback, "model_unavailable", threshold);
+        }
+
+        for (int i = 0; i < pool.size(); i++) {
+            ScoredChunk c = pool.get(i);
+            double ms = modelScores.getOrDefault(i, c.getScore());
+            c.setModelScore(ms);
+            c.setBaseScore(c.getScore());
+            c.setScore(compositeScore(c, ms, c.getBaseScore()));
+        }
+
+        List<ScoredChunk> passing = filterByThreshold(pool, threshold);
+        double effective = threshold;
+        String outcome = "ok";
+        if (passing.isEmpty()) {
+            if (threshold > RagConstants.RERANK_DEGRADE_FLOOR) {
+                effective = Math.max(threshold * RagConstants.RERANK_DEGRADE_FACTOR, RagConstants.RERANK_DEGRADE_FLOOR);
+                passing = filterByThreshold(pool, effective);
+                if (!passing.isEmpty()) {
+                    outcome = "threshold_degraded";
+                }
+            }
+            if (passing.isEmpty()) {
+                ScoredChunk top = pool.stream().max(Comparator.comparingDouble(ScoredChunk::getModelScore)).orElse(null);
+                if (top != null && top.getModelScore() >= RagConstants.RERANK_FALLBACK_MIN_SCORE) {
+                    passing = new ArrayList<>(List.of(top));
+                    outcome = "fallback_top1";
+                } else {
+                    return new RerankResult(new ArrayList<>(), "all_below_threshold", effective);
+                }
+            }
+        }
+        passing.sort(Comparator.comparingDouble(ScoredChunk::getScore).reversed());
+        List<ScoredChunk> finalList = MmrSelector.selectMMR(passing, Math.min(topK, passing.size()));
+        return new RerankResult(finalList, outcome, effective);
+    }
+
+    private List<ScoredChunk> filterByThreshold(List<ScoredChunk> pool, double threshold) {
+        List<ScoredChunk> out = new ArrayList<>();
+        for (ScoredChunk c : pool) {
+            if (c.getModelScore() >= threshold) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private double compositeScore(ScoredChunk c, double modelScore, double baseScore) {
+        double sourceWeight = 1.0;
+        if ("web_search".equalsIgnoreCase(c.getSourceType())) {
+            sourceWeight = RagConstants.WEB_SOURCE_WEIGHT;
+        }
+        double composite = RagConstants.COMPOSITE_MODEL_WEIGHT * modelScore
+                + RagConstants.COMPOSITE_BASE_WEIGHT * baseScore
+                + RagConstants.COMPOSITE_SOURCE_WEIGHT * sourceWeight;
+        return Math.max(0, Math.min(1, composite));
+    }
+
+    private Map<Integer, Double> scoreWithLLM(String query, List<ScoredChunk> pool) {
+        String apiKey = configService.get("aiApiKey", "");
+        if (apiKey == null || apiKey.isBlank() || pool.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("你是检索重排模型。给定查询和若干候选片段，对每个片段与查询的相关性打分。\n");
+        sb.append("只输出一个合法 JSON 对象，格式 {\"scores\":[0.0,0.1,...]}，数组顺序与候选顺序一致，");
+        sb.append("每个分数是 0 到 1 之间的小数，不要输出任何其他文字。\n\n");
+        sb.append("查询：").append(query).append("\n\n候选片段：\n");
+        int limit = Math.min(pool.size(), 30);
+        for (int i = 0; i < limit; i++) {
+            String passage = pool.get(i).passage();
+            if (passage.length() > 600) {
+                passage = passage.substring(0, 600);
+            }
+            sb.append("[").append(i).append("] ").append(passage.replace("\n", " ")).append("\n");
+        }
+        try {
+            String out = llmClient.generate("你是一个精确的相关性打分器，只输出JSON。", sb.toString());
+            JsonNode root = objectMapper.readTree(extractJson(out));
+            JsonNode scores = root.get("scores");
+            if (scores == null || !scores.isArray()) {
+                return null;
+            }
+            Map<Integer, Double> map = new HashMap<>();
+            for (int i = 0; i < scores.size() && i < pool.size(); i++) {
+                double v = scores.get(i).asDouble();
+                map.put(i, Math.max(0, Math.min(1, v)));
+            }
+            return map.isEmpty() ? null : map;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String extractJson(String s) {
+        if (s == null) {
+            return "{}";
+        }
+        int start = s.indexOf('{');
+        int end = s.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            return s.substring(start, end + 1);
+        }
+        return s.strip();
+    }
+}

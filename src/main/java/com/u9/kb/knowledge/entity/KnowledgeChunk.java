@@ -29,6 +29,32 @@ public class KnowledgeChunk {
 
     private Integer revision;
 
+    private String chunkType;
+
+    private String contextHeader;
+
+    private String parentChunkId;
+
+    private String preChunkId;
+
+    private String nextChunkId;
+
+    private Integer startAt;
+
+    private Integer endAt;
+
+    private String indexStatus;
+
+    private Boolean isEnabled;
+
+    private Integer flags;
+
+    private String contentHash;
+
+    private String sourceLocators;
+
+    private String sourceContent;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 

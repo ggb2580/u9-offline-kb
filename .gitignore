@@ -42,3 +42,10 @@ upload/
 web/node_modules/
 web/dist/
 web/.vite/
+
+### local runtime artifacts ###
+_jvm_args.txt
+cp_new.txt
+kb18080.log
+mvnw.sh
+tmptest/

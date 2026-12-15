@@ -24,6 +24,7 @@ public class KnowledgeEnrichService {
     private final KnowledgeFaqMapper faqMapper;
     private final LlmClient llmClient;
     private final ObjectMapper objectMapper;
+    private final KnowledgeIndexService indexService;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "kb-enrich");
         t.setDaemon(true);
@@ -31,11 +32,13 @@ public class KnowledgeEnrichService {
     });
 
     public KnowledgeEnrichService(KnowledgeDocMapper docMapper, KnowledgeFaqMapper faqMapper,
-                                  LlmClient llmClient, ObjectMapper objectMapper) {
+                                  LlmClient llmClient, ObjectMapper objectMapper,
+                                  KnowledgeIndexService indexService) {
         this.docMapper = docMapper;
         this.faqMapper = faqMapper;
         this.llmClient = llmClient;
         this.objectMapper = objectMapper;
+        this.indexService = indexService;
     }
 
     public void enrichAsync(Long docId) {
@@ -50,8 +53,12 @@ public class KnowledgeEnrichService {
     public void enrich(Long docId) throws Exception {
         KnowledgeDoc doc = docMapper.selectById(docId);
         if (doc == null) return;
-        String text = readText(doc);
-        if (text == null || text.isBlank()) return;
+        enrich(docId, readText(doc));
+    }
+
+    public void enrich(Long docId, String text) throws Exception {
+        KnowledgeDoc doc = docMapper.selectById(docId);
+        if (doc == null || text == null || text.isBlank()) return;
         String sample = text.length() > 6000 ? text.substring(0, 6000) : text;
 
         faqMapper.delete(new LambdaQueryWrapper<KnowledgeFaq>().eq(KnowledgeFaq::getDocId, docId));
@@ -96,13 +103,19 @@ public class KnowledgeEnrichService {
                 .orderByAsc(KnowledgeFaq::getId));
     }
 
-    private String readText(KnowledgeDoc doc) throws Exception {
+    private String readText(KnowledgeDoc doc) {
         String path = doc.getFilePath();
-        if (path == null || path.isBlank()) return null;
-        Path p = Paths.get(path);
-        if (!p.isAbsolute()) p = Paths.get("./upload").resolve(path).normalize();
-        if (!Files.exists(p)) return null;
-        return Files.readString(p, StandardCharsets.UTF_8);
+        if (path != null && !path.isBlank()) {
+            Path p = Paths.get(path);
+            if (!p.isAbsolute()) p = Paths.get("./upload").resolve(path).normalize();
+            if (Files.exists(p)) {
+                try {
+                    return Files.readString(p, StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return indexService.readTextByDocId(doc.getId());
     }
 
     private String extractJson(String s) {

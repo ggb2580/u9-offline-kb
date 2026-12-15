@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { knowledgeApi } from '../../api'
 import { scheduleToast } from '../../utils/toast'
 
@@ -15,6 +15,10 @@ const savingContent = ref(false)
 const detailDoc = ref(null)
 const detailFaqs = ref([])
 const detailLoading = ref(false)
+const faqEditing = ref(null)
+const chunksDoc = ref(null)
+const chunks = ref([])
+const chunksLoading = ref(false)
 
 function notify(msg) {
   toast.value = msg
@@ -27,10 +31,54 @@ function fmtTime(t) {
   return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
 }
 
+function docState(d) {
+  const p = (d.parseStatus || '').toLowerCase()
+  if (d.status === 'FAILED' || p === 'failed') return { label: '失败', cls: 'kw-s-failed', busy: false }
+  if (p === 'pending' || p === 'processing') return { label: '解析中', cls: 'kw-s-parsing', busy: true }
+  if (p === 'finalizing') return { label: '生成摘要中', cls: 'kw-s-finalizing', busy: true }
+  if (d.status === 'READY' || p === 'completed') {
+    const s = (d.summaryStatus || '').toLowerCase()
+    if (s === 'failed') return { label: '就绪·摘要失败', cls: 'kw-s-sumfail', busy: false }
+    if (s === 'pending' || s === 'processing') return { label: '就绪·摘要生成中', cls: 'kw-s-finalizing', busy: true }
+    return { label: '已就绪', cls: 'kw-s-ready', busy: false }
+  }
+  return { label: d.status || '处理中', cls: 'kw-s-parsing', busy: true }
+}
+
+const busyIds = ref(new Set())
+let pollTimer = null
+
+function syncBusy() {
+  const s = new Set()
+  docs.value.forEach(d => { if (docState(d).busy) s.add(d.id) })
+  busyIds.value = s
+  return s.size > 0
+}
+
+async function pollUntilDone() {
+  if (pollTimer) return
+  pollTimer = setInterval(async () => {
+    try {
+      const list = await knowledgeApi.list()
+      docs.value = list
+      if (!syncBusy()) {
+        clearInterval(pollTimer)
+        pollTimer = null
+      }
+    } catch (e) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
+  }, 1500)
+}
+
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
+
 async function load() {
   loading.value = true
   try {
     docs.value = await knowledgeApi.list()
+    if (syncBusy()) pollUntilDone()
   } catch (e) {
     notify('加载失败：' + e.message)
   } finally {
@@ -44,10 +92,10 @@ async function onFile(event) {
   uploading.value = true
   try {
     const doc = await knowledgeApi.upload(file)
-    if (doc.status === 'READY') {
-      notify('已入库：' + doc.chunkCount + ' 个知识片段')
-    } else {
+    if (doc.status === 'FAILED') {
       notify('解析失败：' + (doc.errorMsg || '未知错误'))
+    } else {
+      notify('已提交，正在后台解析与生成摘要')
     }
     await load()
   } catch (e) {
@@ -62,7 +110,7 @@ async function reindex(doc) {
   reindexingId.value = doc.id
   try {
     const r = await knowledgeApi.reindex(doc.id)
-    notify(r.status === 'READY' ? '已重建索引：' + r.chunkCount + ' 个片段' : '重建失败：' + (r.errorMsg || '未知错误'))
+    notify(r.status === 'FAILED' ? '重建失败：' + (r.errorMsg || '未知错误') : '已提交重建索引')
     await load()
   } catch (e) {
     notify('重建失败：' + e.message)
@@ -100,7 +148,7 @@ async function saveEdit() {
   savingContent.value = true
   try {
     const r = await knowledgeApi.updateContent(editingDoc.value.id, editContent.value)
-    notify(r.status === 'READY' ? '已保存并自动重建索引：' + r.chunkCount + ' 个片段' : '保存失败：' + (r.errorMsg || '未知错误'))
+    notify(r.status === 'FAILED' ? '保存失败：' + (r.errorMsg || '未知错误') : '已保存，正在后台重建索引与摘要')
     editingDoc.value = null
     await load()
   } catch (e) {
@@ -126,7 +174,8 @@ async function openDetail(doc) {
 async function regenerate(doc) {
   try {
     await knowledgeApi.enrich(doc.id)
-    notify('已触发摘要/FAQ 重新生成，稍后刷新查看')
+    notify('已触发摘要/FAQ 重新生成')
+    await load()
   } catch (e) {
     notify('生成失败：' + e.message)
   }
@@ -158,6 +207,55 @@ function openPreview(doc) {
 
 function isPreviewable(fileType) {
   return ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt'].includes((fileType || '').toLowerCase())
+}
+
+function newFaq() {
+  faqEditing.value = { id: null, question: '', answer: '', enabled: 1 }
+}
+
+function editFaq(f) {
+  faqEditing.value = { id: f.id, question: f.question, answer: f.answer, enabled: f.enabled ?? 1 }
+}
+
+async function saveFaq() {
+  const f = faqEditing.value
+  if (!f || !detailDoc.value) return
+  if (!f.question.trim() || !f.answer.trim()) {
+    notify('问题和答案都不能为空')
+    return
+  }
+  try {
+    await knowledgeApi.saveFaq(detailDoc.value.id, { id: f.id, question: f.question.trim(), answer: f.answer.trim(), enabled: f.enabled })
+    notify(f.id ? 'FAQ 已更新' : 'FAQ 已添加')
+    faqEditing.value = null
+    detailFaqs.value = await knowledgeApi.faqs(detailDoc.value.id)
+  } catch (e) {
+    notify('保存 FAQ 失败：' + e.message)
+  }
+}
+
+async function removeFaq(f) {
+  if (!window.confirm('确定删除这条 FAQ？')) return
+  try {
+    await knowledgeApi.deleteFaq(f.id)
+    detailFaqs.value = await knowledgeApi.faqs(detailDoc.value.id)
+    notify('FAQ 已删除')
+  } catch (e) {
+    notify('删除 FAQ 失败：' + e.message)
+  }
+}
+
+async function openChunks(doc) {
+  chunksDoc.value = doc
+  chunks.value = []
+  chunksLoading.value = true
+  try {
+    chunks.value = await knowledgeApi.chunks(doc.id)
+  } catch (e) {
+    notify('加载切片失败：' + e.message)
+  } finally {
+    chunksLoading.value = false
+  }
 }
 
 onMounted(load)
@@ -210,8 +308,8 @@ onMounted(load)
             </td>
             <td><span class="kw-tag">{{ (d.fileType || '-').toUpperCase() }}</span></td>
             <td>
-              <span class="kw-status" :class="'kw-s-' + (d.status || '').toLowerCase()">
-                {{ d.status === 'READY' ? '已就绪' : d.status === 'PARSING' ? '处理中' : '失败' }}
+              <span class="kw-status" :class="docState(d).cls">
+                <i v-if="docState(d).busy" class="kw-spin"></i>{{ docState(d).label }}
               </span>
             </td>
             <td>{{ d.chunkCount || 0 }}</td>
@@ -219,6 +317,7 @@ onMounted(load)
             <td class="kw-time">{{ fmtTime(d.updatedAt) }}</td>
             <td class="kw-ops">
               <button v-if="d.rawFilePath" class="kw-op" @click="openPreview(d)">预览</button>
+              <button class="kw-op" @click="openChunks(d)">切片</button>
               <button class="kw-op" @click="openDetail(d)">摘要/FAQ</button>
               <button class="kw-op" @click="openEdit(d)">编辑</button>
               <button class="kw-op" @click="regenerate(d)">重新生成</button>
@@ -277,12 +376,32 @@ onMounted(load)
           <p class="kw-summary">{{ detailDoc.summary || '暂无摘要（可在列表点「重新生成」）' }}</p>
         </div>
         <div class="kw-detail-sec">
-          <h4>FAQ 问答对（{{ detailFaqs.length }}）</h4>
+          <div class="kw-faq-head">
+            <h4>FAQ 问答对（{{ detailFaqs.length }}）</h4>
+            <button class="kw-mini-btn" @click="newFaq">＋ 新增</button>
+          </div>
           <div v-if="detailLoading" class="kw-detail-muted">加载中…</div>
           <div v-else-if="!detailFaqs.length" class="kw-detail-muted">暂无 FAQ</div>
           <div v-for="f in detailFaqs" :key="f.id" class="kw-faq">
-            <b>问：{{ f.question }}</b>
+            <div class="kw-faq-row">
+              <b>问：{{ f.question }}</b>
+              <span class="kw-faq-ops">
+                <button @click="editFaq(f)">编辑</button>
+                <button class="kw-danger-txt" @click="removeFaq(f)">删除</button>
+              </span>
+            </div>
             <div>答：{{ f.answer }}</div>
+          </div>
+        </div>
+        <div v-if="faqEditing" class="kw-faq-editor">
+          <h4>{{ faqEditing.id ? '编辑 FAQ' : '新增 FAQ' }}</h4>
+          <label>问题</label>
+          <input v-model="faqEditing.question" type="text" placeholder="输入标准问题" />
+          <label>答案</label>
+          <textarea v-model="faqEditing.answer" rows="3" placeholder="输入答案"></textarea>
+          <div class="kw-faq-editor-actions">
+            <button @click="faqEditing = null">取消</button>
+            <button class="primary" @click="saveFaq">保存</button>
           </div>
         </div>
         <div class="kw-dialog-actions">
@@ -302,6 +421,29 @@ onMounted(load)
         <div class="kw-dialog-actions">
           <a v-if="isPreviewable(previewDoc.fileType)" :href="knowledgeApi.previewUrl(previewDoc.id) + '?download=true'" target="_blank" class="kw-download">下载</a>
           <button @click="previewDoc = null">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="chunksDoc" class="kw-mask" @click.self="chunksDoc = null">
+      <div class="kw-dialog wide">
+        <h3>知识切片 · {{ chunksDoc.title }}</h3>
+        <p>文档解析后切分出的片段，AI 检索时以这些片段为单位匹配。</p>
+        <div v-if="chunksLoading" class="kw-detail-muted">加载中…</div>
+        <div v-else-if="!chunks.length" class="kw-detail-muted">暂无切片</div>
+        <div v-else class="kw-chunk-list">
+          <div v-for="c in chunks" :key="c.id" class="kw-chunk">
+            <div class="kw-chunk-head">
+              <span class="kw-chunk-idx">#{{ c.chunkIndex }}</span>
+              <span class="kw-chunk-type">{{ c.chunkType || 'text' }}</span>
+              <span class="kw-chunk-len">{{ c.charCount || 0 }} 字</span>
+            </div>
+            <div v-if="c.contextHeader" class="kw-chunk-ctx">{{ c.contextHeader }}</div>
+            <div class="kw-chunk-body">{{ c.content }}</div>
+          </div>
+        </div>
+        <div class="kw-dialog-actions">
+          <button @click="chunksDoc = null">关闭</button>
         </div>
       </div>
     </div>
@@ -337,6 +479,10 @@ onMounted(load)
 .kw-s-ready { background: #eafaf0; color: #16a34a; }
 .kw-s-parsing { background: #fff7e8; color: #d97706; }
 .kw-s-failed { background: #fef0f0; color: #dc2626; }
+.kw-s-finalizing { background: #eef3ff; color: #3b5bdb; }
+.kw-s-sumfail { background: #fef0f0; color: #b45309; }
+.kw-spin { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: kw-spin .7s linear infinite; }
+@keyframes kw-spin { to { transform: rotate(360deg); } }
 .kw-time { font-size: 12px; color: #94a3b8; }
 .kw-ops { white-space: nowrap; }
 .kw-op { border: 1px solid #e2e8f2; background: #fff; color: #475569; border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; margin-right: 6px; }
@@ -384,4 +530,28 @@ onMounted(load)
 .kw-preview-fallback { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #64748b; font-size: 13px; min-height: 480px; }
 .kw-preview-fallback a, .kw-download { color: #3b5bdb; text-decoration: none; font-size: 13px; }
 .kw-dialog-actions a.kw-download { margin-right: auto; }
+.kw-faq-head { display: flex; align-items: center; justify-content: space-between; }
+.kw-faq-head h4 { margin: 0 0 8px; }
+.kw-mini-btn { border: 1px solid #3b5bdb; background: #fff; color: #3b5bdb; border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.kw-faq-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.kw-faq-ops { white-space: nowrap; }
+.kw-faq-ops button { border: 0; background: none; color: #3b5bdb; font-size: 12px; cursor: pointer; padding: 0 4px; }
+.kw-faq-ops button.kw-danger-txt { color: #dc2626; }
+.kw-faq-editor { border: 1px solid #dbe4ff; background: #f8faff; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+.kw-faq-editor h4 { margin: 0 0 10px; font-size: 13px; color: #1e293b; }
+.kw-faq-editor label { display: block; font-size: 12px; color: #64748b; margin: 6px 0 4px; }
+.kw-faq-editor input, .kw-faq-editor textarea { width: 100%; border: 1px solid #dfe5f0; border-radius: 6px; padding: 8px 10px; font-size: 13px; outline: 0; box-sizing: border-box; font-family: inherit; }
+.kw-faq-editor input:focus, .kw-faq-editor textarea:focus { border-color: #3b5bdb; }
+.kw-faq-editor textarea { resize: vertical; }
+.kw-faq-editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.kw-faq-editor-actions button { height: 30px; padding: 0 14px; border: 1px solid #e2e8f0; background: #fff; color: #475569; border-radius: 6px; font-size: 12px; cursor: pointer; }
+.kw-faq-editor-actions button.primary { border: 0; background: #3b5bdb; color: #fff; }
+.kw-chunk-list { max-height: 460px; overflow: auto; }
+.kw-chunk { border: 1px solid #eef1f6; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.kw-chunk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.kw-chunk-idx { font-weight: 700; color: #3b5bdb; font-size: 12px; }
+.kw-chunk-type { background: #f1f5f9; color: #64748b; font-size: 11px; padding: 2px 7px; border-radius: 4px; }
+.kw-chunk-len { margin-left: auto; font-size: 11px; color: #94a3b8; }
+.kw-chunk-ctx { font-size: 11px; color: #3b5bdb; background: #f8faff; padding: 4px 8px; border-radius: 5px; margin-bottom: 6px; white-space: pre-wrap; }
+.kw-chunk-body { font-size: 12px; color: #475569; line-height: 1.7; white-space: pre-wrap; }
 </style>

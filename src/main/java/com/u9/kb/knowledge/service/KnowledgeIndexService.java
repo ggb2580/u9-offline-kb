@@ -55,6 +55,22 @@ public class KnowledgeIndexService {
         }
     }
 
+    public void saveTextOnly(Long docId, String text) throws Exception {
+        saveText(docId, text);
+    }
+
+    public String readTextByDocId(Long docId) {
+        if (docId == null) return null;
+        Path dir = Paths.get(uploadDir, "kbtext").toAbsolutePath().normalize();
+        Path file = dir.resolve("doc_" + docId + ".txt");
+        if (!Files.exists(file)) return null;
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public void rebuildFromStored(KnowledgeDoc doc) throws Exception {
         String path = doc.getFilePath();
         if (path == null || path.isBlank()) throw new IllegalStateException("该文档没有可重建的原文缓存");

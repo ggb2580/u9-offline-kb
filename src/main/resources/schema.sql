@@ -206,3 +206,77 @@ CREATE INDEX idx_kb_doc_session ON kb_knowledge_doc(session_id);
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingBaseUrl', 'https://api.siliconflow.cn/v1/embeddings', 'Embedding向量接口地址（OpenAI兼容）' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingBaseUrl');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingModel', 'BAAI/bge-m3', 'Embedding模型名称' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingModel');
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'embeddingApiKey', '', 'Embedding接口Key，留空则复用对话API Key' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'embeddingApiKey');
+
+CREATE TABLE IF NOT EXISTS kb_knowledge_base (
+    id                  BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    name                VARCHAR(200) NOT NULL,
+    chunk_size          INT          DEFAULT 512,
+    chunk_overlap       INT          DEFAULT 80,
+    enable_parent_child BOOLEAN      DEFAULT FALSE,
+    parent_chunk_size   INT          DEFAULT 4096,
+    child_chunk_size    INT          DEFAULT 384,
+    strategy            VARCHAR(32)  DEFAULT 'auto',
+    vector_enabled      BOOLEAN      DEFAULT TRUE,
+    keyword_enabled     BOOLEAN      DEFAULT TRUE,
+    summary_enabled     BOOLEAN      DEFAULT TRUE,
+    question_enabled    BOOLEAN      DEFAULT FALSE,
+    question_count      INT          DEFAULT 3,
+    rerank_enabled      BOOLEAN      DEFAULT TRUE,
+    description         VARCHAR(1000),
+    created_at          DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted             INT          DEFAULT 0
+);
+INSERT INTO kb_knowledge_base (name, description) SELECT '默认知识库', '系统默认知识库' WHERE NOT EXISTS (SELECT 1 FROM kb_knowledge_base WHERE name = '默认知识库');
+ALTER TABLE kb_knowledge_doc ADD COLUMN kb_id BIGINT NULL COMMENT '知识库ID';
+ALTER TABLE kb_knowledge_doc ADD COLUMN parse_status VARCHAR(32) DEFAULT 'completed';
+ALTER TABLE kb_knowledge_doc ADD COLUMN enable_status VARCHAR(32) DEFAULT 'enabled';
+ALTER TABLE kb_knowledge_doc ADD COLUMN summary_status VARCHAR(32) DEFAULT 'none';
+ALTER TABLE kb_knowledge_doc ADD COLUMN pending_subtasks INT DEFAULT 0;
+ALTER TABLE kb_knowledge_doc ADD COLUMN file_hash VARCHAR(128);
+ALTER TABLE kb_knowledge_doc ADD COLUMN file_size BIGINT DEFAULT 0;
+ALTER TABLE kb_knowledge_doc ADD COLUMN processed_at DATETIME;
+ALTER TABLE kb_knowledge_doc ADD COLUMN custom_metadata TEXT;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN chunk_type VARCHAR(32) DEFAULT 'text';
+ALTER TABLE kb_knowledge_chunk ADD COLUMN context_header TEXT;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN parent_chunk_id VARCHAR(64);
+ALTER TABLE kb_knowledge_chunk ADD COLUMN pre_chunk_id VARCHAR(64);
+ALTER TABLE kb_knowledge_chunk ADD COLUMN next_chunk_id VARCHAR(64);
+ALTER TABLE kb_knowledge_chunk ADD COLUMN start_at INT DEFAULT 0;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN end_at INT DEFAULT 0;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN index_status VARCHAR(16) DEFAULT 'ready';
+ALTER TABLE kb_knowledge_chunk ADD COLUMN is_enabled BOOLEAN DEFAULT TRUE;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN flags INT DEFAULT 1;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN content_hash VARCHAR(64);
+ALTER TABLE kb_knowledge_chunk ADD COLUMN source_locators TEXT;
+ALTER TABLE kb_knowledge_chunk ADD COLUMN source_content TEXT;
+CREATE INDEX idx_kb_chunk_parent ON kb_knowledge_chunk(parent_chunk_id);
+CREATE INDEX idx_kb_chunk_type ON kb_knowledge_chunk(chunk_type);
+CREATE INDEX idx_kb_chunk_index ON kb_knowledge_chunk(doc_id, chunk_index);
+CREATE TABLE IF NOT EXISTS kb_knowledge_chunk_revision (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    chunk_id      BIGINT       NOT NULL,
+    revision      INT          NOT NULL,
+    content       TEXT,
+    is_enabled    BOOLEAN      DEFAULT TRUE,
+    editor_id     VARCHAR(64),
+    edit_source   VARCHAR(32),
+    edited_at     DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_chunk_revision (chunk_id, revision)
+);
+ALTER TABLE kb_knowledge_faq ADD COLUMN chunk_id BIGINT NULL;
+ALTER TABLE kb_knowledge_faq ADD COLUMN kb_id BIGINT NULL;
+CREATE TABLE IF NOT EXISTS kb_processing_span (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    doc_id        BIGINT       NOT NULL,
+    attempt       INT          NOT NULL,
+    stage         VARCHAR(64),
+    status        VARCHAR(32),
+    detail        TEXT,
+    started_at    DATETIME,
+    ended_at      DATETIME,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_kb_span_doc ON kb_processing_span(doc_id, attempt);
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'ragRerankEnabled', '1', '是否启用检索重排序 1启用 0关闭' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'ragRerankEnabled');

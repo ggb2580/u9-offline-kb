@@ -68,12 +68,27 @@ public class AguiService {
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
     private final com.u9.kb.knowledge.service.RetrievalService retrievalService;
+    private final com.u9.kb.rag.retrieval.HybridRetrievalService hybridRetrievalService;
+    private final com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService;
+    private final com.u9.kb.rag.pipeline.ContextMergeService contextMergeService;
+    private final com.u9.kb.rag.pipeline.ContextBuilder contextBuilder;
+    private final com.u9.kb.rag.pipeline.CitationExpander citationExpander;
 
     public AguiService(AiConfigService configService, ObjectMapper objectMapper,
-                       com.u9.kb.knowledge.service.RetrievalService retrievalService) {
+                       com.u9.kb.knowledge.service.RetrievalService retrievalService,
+                       com.u9.kb.rag.retrieval.HybridRetrievalService hybridRetrievalService,
+                       com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService,
+                       com.u9.kb.rag.pipeline.ContextMergeService contextMergeService,
+                       com.u9.kb.rag.pipeline.ContextBuilder contextBuilder,
+                       com.u9.kb.rag.pipeline.CitationExpander citationExpander) {
         this.configService = configService;
         this.objectMapper = objectMapper;
         this.retrievalService = retrievalService;
+        this.hybridRetrievalService = hybridRetrievalService;
+        this.queryUnderstandService = queryUnderstandService;
+        this.contextMergeService = contextMergeService;
+        this.contextBuilder = contextBuilder;
+        this.citationExpander = citationExpander;
     }
 
     public SseEmitter run(AguiRunRequest request) {
@@ -101,14 +116,13 @@ public class AguiService {
         send(emitter, event("TEXT_MESSAGE_START", "messageId", messageId, "role", "assistant"), cancelled);
 
         long startMs = System.currentTimeMillis();
-        java.util.List<com.u9.kb.knowledge.service.RetrievalService.Hit> sources = java.util.List.of();
+        java.util.List<com.u9.kb.rag.retrieval.ScoredChunk> sources = java.util.List.of();
         try {
             if (configService.online()) {
                 sources = streamOnline(request, emitter, cancelled, messageId);
             } else {
                 streamMock(request, emitter, cancelled, messageId);
             }
-            send(emitter, sourcesEvent(sources), cancelled);
             send(emitter, event("TEXT_MESSAGE_END", "messageId", messageId), cancelled);
             long elapsedMs = System.currentTimeMillis() - startMs;
             send(emitter, timingEvent(elapsedMs, sources.size()), cancelled);
@@ -149,7 +163,7 @@ public class AguiService {
         }
     }
 
-    private List<com.u9.kb.knowledge.service.RetrievalService.Hit> streamOnline(
+    private List<com.u9.kb.rag.retrieval.ScoredChunk> streamOnline(
             AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled, String messageId)
             throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
@@ -160,26 +174,66 @@ public class AguiService {
         String basePrompt = configService.get("aiSystemPrompt", "你是企业知识库智能助手。");
         String question = lastUserMessage(request);
         String sessionId = request == null ? null : request.getSessionId();
-        if (sessionId == null || sessionId.isBlank() && request != null) sessionId = request.getThreadId();
-        StringBuilder kbPrompt = new StringBuilder();
-        List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits = retrievalService.search(question, sessionId);
-        if (!hits.isEmpty()) {
-            kbPrompt.append("\n\n【知识库检索结果】以下是从企业知识库中检索到的资料，回答时优先依据这些内容，不要编造。\n");
-            for (int i = 0; i < hits.size(); i++) {
-                com.u9.kb.knowledge.service.RetrievalService.Hit h = hits.get(i);
-                kbPrompt.append("\n--- 资料[").append(i + 1).append("] 来源：").append(h.title()).append(" ---\n")
-                        .append(h.content()).append("\n");
-            }
-            kbPrompt.append("\n【引用要求】如果回答用到了某条资料，在对应句子末尾标注 [来源N]（N为资料编号，如 [来源1]）。可标注多个。若资料与问题无关则不用标注。");
-        }
-        String systemPrompt = (basePrompt == null ? "" : basePrompt.trim()) + kbPrompt + "\n" + WIDGET_GUIDE;
-        double temperature = configService.getDouble("aiTemperature", 0.7);
-        int maxTokens = configService.getInt("aiMaxTokens", 1024);
+        if (sessionId == null || (sessionId.isBlank() && request != null)) sessionId = request.getThreadId();
+        List<Map<String, String>> history = request == null ? List.of() : request.getMessages();
 
         if (apiKey == null || apiKey.isBlank()) {
             send(emitter, event("RUN_ERROR", "message", "尚未配置API Key，请在后台「AI配置」中填写，或切回演示模式"), cancelled);
-            return hits;
+            return List.of();
         }
+
+        send(emitter, event("PROGRESS", "stage", "query_understand"), cancelled);
+        com.u9.kb.rag.pipeline.QueryUnderstandService.Result understood =
+                queryUnderstandService.understand(question, history);
+        String rewriteQuery = understood.rewriteQuery();
+        String intent = understood.intent();
+        boolean needsRetrieval = com.u9.kb.rag.pipeline.QueryUnderstandService.needsRetrieval(intent);
+
+        List<com.u9.kb.rag.retrieval.ScoredChunk> merged = new ArrayList<>();
+        if (needsRetrieval) {
+            send(emitter, event("PROGRESS", "stage", "retrieval"), cancelled);
+            com.u9.kb.rag.retrieval.RetrievalConfig rc = new com.u9.kb.rag.retrieval.RetrievalConfig();
+            boolean enableRerank = configService.getInt("ragRerankEnabled", 1) == 1;
+            com.u9.kb.rag.retrieval.HybridRetrievalService.RetrieveResult retrieved =
+                    hybridRetrievalService.retrieve(rewriteQuery, sessionId, rc, intent, enableRerank);
+            merged = contextMergeService.merge(retrieved.chunks(), List.of(), history, 0);
+            send(emitter, event("PROGRESS", "stage", "rerank_done", "count", String.valueOf(merged.size())), cancelled);
+        }
+
+        send(emitter, sourcesEvent(merged), cancelled);
+
+        citationExpander.clear();
+        java.util.List<com.u9.kb.rag.retrieval.ScoredChunk> sourceDocs = contextBuilder.aggregateSources(merged);
+        java.util.Map<String, Integer> sourceNo = new java.util.HashMap<>();
+        for (int i = 0; i < sourceDocs.size(); i++) {
+            sourceNo.put(contextBuilder.sourceName(sourceDocs.get(i)), i + 1);
+        }
+        citationExpander.register(merged, o -> {
+            com.u9.kb.rag.retrieval.ScoredChunk c = (com.u9.kb.rag.retrieval.ScoredChunk) o;
+            int no = sourceNo.getOrDefault(contextBuilder.sourceName(c), 1);
+            return new String[]{contextBuilder.sourceName(c), String.valueOf(c.getChunkId()), String.valueOf(no)};
+        });
+
+        String contexts = contextBuilder.buildContexts(merged);
+        String userContent = merged.isEmpty()
+                ? rewriteQuery
+                : contextBuilder.renderUserContent(rewriteQuery, contexts);
+
+        boolean noMatch = merged.isEmpty() && needsRetrieval;
+        String systemPrompt;
+        if (noMatch) {
+            systemPrompt = "你是企业知识库智能助手。知识库中没有检索到与用户问题相关的资料。\n"
+                    + "你必须严格遵守：\n"
+                    + "1. 只回答：抱歉，知识库中没有找到与这个问题相关的内容。\n"
+                    + "2. 绝对不要使用你自己的通用知识、常识或推断来回答，即使你知道答案。\n"
+                    + "3. 不要给出任何背景知识、补充说明或解释。\n"
+                    + "4. 用一句话回答即可。";
+        } else {
+            systemPrompt = contextBuilder.buildSystemPrompt(basePrompt, "zh") + "\n" + WIDGET_GUIDE;
+        }
+
+        double temperature = configService.getDouble("aiTemperature", 0.7);
+        int maxTokens = configService.getInt("aiMaxTokens", 1024);
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
@@ -191,23 +245,27 @@ public class AguiService {
         system.put("role", "system");
         system.put("content", systemPrompt);
         messages.add(system);
-        if (request != null && request.getMessages() != null) {
-            for (Map<String, String> m : request.getMessages()) {
-                if (m == null) {
-                    continue;
-                }
+        if (history != null) {
+            for (Map<String, String> m : history) {
+                if (m == null) continue;
                 String role = m.get("role");
                 String content = m.get("content");
-                if (role == null || content == null) {
-                    continue;
-                }
-                if (!"system".equals(role)) {
-                    Map<String, String> copy = new LinkedHashMap<>();
-                    copy.put("role", role);
+                if (role == null || content == null || "system".equals(role)) continue;
+                Map<String, String> copy = new LinkedHashMap<>();
+                copy.put("role", role);
+                if ("user".equals(role) && m == history.get(history.size() - 1)) {
+                    copy.put("content", userContent);
+                } else {
                     copy.put("content", content);
-                    messages.add(copy);
                 }
+                messages.add(copy);
             }
+        }
+        if (messages.size() == 1) {
+            Map<String, String> u = new LinkedHashMap<>();
+            u.put("role", "user");
+            u.put("content", userContent);
+            messages.add(u);
         }
         payload.put("messages", messages);
 
@@ -224,14 +282,15 @@ public class AguiService {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String detail = readAll(response.body());
             send(emitter, event("RUN_ERROR", "message", "模型接口返回 " + response.statusCode() + "：" + abbreviate(detail, 200)), cancelled);
-            return hits;
+            return merged;
         }
 
+        com.u9.kb.rag.pipeline.CitationExpander.StreamExpander expander = citationExpander.streamExpander();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (cancelled.get()) {
-                    return hits;
+                    return merged;
                 }
                 if (!line.startsWith("data:")) {
                     continue;
@@ -254,7 +313,7 @@ public class AguiService {
                     if (contentNode == null || contentNode.isNull()) {
                         continue;
                     }
-                    String deltaText = contentNode.asString();
+                    String deltaText = expander.feed(contentNode.asString());
                     if (!deltaText.isEmpty()) {
                         send(emitter, event("TEXT_MESSAGE_CONTENT", "messageId", messageId, "delta", deltaText), cancelled);
                     }
@@ -262,7 +321,11 @@ public class AguiService {
                 }
             }
         }
-        return hits;
+        String tail = expander.flush();
+        if (!tail.isEmpty()) {
+            send(emitter, event("TEXT_MESSAGE_CONTENT", "messageId", messageId, "delta", tail), cancelled);
+        }
+        return merged;
     }
 
     private HttpClient buildHttpClient() {
@@ -404,18 +467,22 @@ public class AguiService {
         }
     }
 
-    private String sourcesEvent(List<com.u9.kb.knowledge.service.RetrievalService.Hit> hits) {
+    private String sourcesEvent(List<com.u9.kb.rag.retrieval.ScoredChunk> hits) {
+        java.util.List<com.u9.kb.rag.retrieval.ScoredChunk> docs = contextBuilder.aggregateSources(hits);
         StringBuilder sb = new StringBuilder("{\"type\":\"SOURCES\",\"sources\":[");
-        for (int i = 0; i < hits.size(); i++) {
-            com.u9.kb.knowledge.service.RetrievalService.Hit h = hits.get(i);
+        for (int i = 0; i < docs.size(); i++) {
+            com.u9.kb.rag.retrieval.ScoredChunk h = docs.get(i);
             if (i > 0) sb.append(',');
             sb.append("{\"index\":").append(i + 1)
-                    .append(",\"docId\":").append(h.docId() == null ? "null" : h.docId())
-                    .append(",\"title\":\"").append(escape(h.title())).append("\"")
-                    .append(",\"fileName\":\"").append(escape(h.fileName() == null ? "" : h.fileName())).append("\"")
-                    .append(",\"fileType\":\"").append(escape(h.fileType() == null ? "" : h.fileType())).append("\"")
-                    .append(",\"sourceType\":\"").append(escape(h.sourceType() == null ? "" : h.sourceType())).append("\"")
-                    .append(",\"excerpt\":\"").append(escape(abbreviate(h.content(), 500))).append("\"}");
+                    .append(",\"docId\":").append(h.getDocId() == null ? "null" : h.getDocId())
+                    .append(",\"chunkId\":").append(h.getChunkId() == null ? "null" : h.getChunkId())
+                    .append(",\"chunkType\":\"").append(escape(h.getChunkType() == null ? "" : h.getChunkType())).append("\"")
+                    .append(",\"score\":").append(String.format(java.util.Locale.ROOT, "%.4f", h.getScore()))
+                    .append(",\"title\":\"").append(escape(h.getTitle())).append("\"")
+                    .append(",\"fileName\":\"").append(escape(h.getFileName() == null ? "" : h.getFileName())).append("\"")
+                    .append(",\"fileType\":\"").append(escape(h.getFileType() == null ? "" : h.getFileType())).append("\"")
+                    .append(",\"sourceType\":\"").append(escape(h.getSourceType() == null ? "" : h.getSourceType())).append("\"")
+                    .append(",\"excerpt\":\"").append(escape(abbreviate(h.getContent(), 500))).append("\"}");
         }
         sb.append("]}");
         return sb.toString();
