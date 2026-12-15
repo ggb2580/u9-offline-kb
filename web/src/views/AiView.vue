@@ -14,6 +14,10 @@ const generating = ref(false)
 const abortController = ref(null)
 const messageList = ref(null)
 const inputEl = ref(null)
+const fileInputEl = ref(null)
+const attachments = ref([])
+const ATTACH_UPLOAD_ENABLED = false
+const ACCEPT_FILES = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.md,.txt,.png,.jpg,.jpeg,.gif,.webp'
 const sideCollapsed = ref(false)
 const showAllSessions = ref(false)
 const renamingId = ref(null)
@@ -138,16 +142,91 @@ function onKeydown(event) {
   }
 }
 
+function fileKind(name) {
+  const ext = String(name || '').split('.').pop().toLowerCase()
+  if (['pdf'].includes(ext)) return { label: 'PDF', cls: 'pdf' }
+  if (['doc', 'docx'].includes(ext)) return { label: 'W', cls: 'word' }
+  if (['xls', 'xlsx', 'csv'].includes(ext)) return { label: 'X', cls: 'excel' }
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) return { label: 'IMG', cls: 'image' }
+  if (['md', 'txt'].includes(ext)) return { label: 'TXT', cls: 'text' }
+  return { label: 'FILE', cls: 'other' }
+}
+
+function formatSize(bytes) {
+  const n = Number(bytes || 0)
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  return (n / 1024 / 1024).toFixed(1) + ' MB'
+}
+
+function pickFiles() {
+  if (generating.value || !fileInputEl.value) return
+  fileInputEl.value.click()
+}
+
+function onFilesPicked(event) {
+  const files = Array.from(event.target.files || [])
+  for (const file of files) {
+    const kind = fileKind(file.name)
+    attachments.value.push({
+      id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name: file.name,
+      size: file.size,
+      kind: kind.cls,
+      label: kind.label,
+      file: file,
+      status: 'local'
+    })
+  }
+  event.target.value = ''
+}
+
+function removeAttachment(id) {
+  attachments.value = attachments.value.filter(a => a.id !== id)
+}
+
+async function uploadAttachment(att) {
+  const form = new FormData()
+  form.append('file', att.file)
+  const token = localStorage.getItem('kb_admin_token') || ''
+  const res = await fetch('/api/knowledge/upload', {
+    method: 'POST',
+    headers: token ? { Authorization: 'Bearer ' + token } : {},
+    body: form
+  })
+  const body = await res.json()
+  if (!res.ok || (body && body.code !== 0)) throw new Error((body && body.message) || '上传失败')
+  return body.data
+}
+
 async function send(preset) {
   const text = (preset !== undefined ? preset : input.value).trim()
-  if (!text || generating.value) return
+  const pending = attachments.value.slice()
+  if ((!text && !pending.length) || generating.value) return
   if (!current.value) newSession()
   const session = current.value
   input.value = ''
-  session.messages.push({ id: 'u_' + Date.now(), role: 'user', content: text, time: Date.now() })
-  if (session.messages.length === 1 || session.title === '新会话') session.title = titleFrom(text)
+  attachments.value = []
+  const savedFiles = pending.map(a => ({ id: a.id, name: a.name, size: a.size, kind: a.kind, label: a.label, status: a.status }))
+  session.messages.push({ id: 'u_' + Date.now(), role: 'user', content: text, files: savedFiles, time: Date.now() })
+  if (session.messages.length === 1 || session.title === '新会话') session.title = titleFrom(text || (pending[0] && pending[0].name) || '文件')
   save()
   scrollToBottom()
+
+  if (ATTACH_UPLOAD_ENABLED && pending.length) {
+    for (const att of pending) {
+      const msg = session.messages[session.messages.length - 1]
+      try {
+        const doc = await uploadAttachment(att)
+        const f = (msg.files || []).find(x => x.id === att.id)
+        if (f) { f.status = 'done'; f.docId = doc && doc.id }
+      } catch (e) {
+        const f = (msg.files || []).find(x => x.id === att.id)
+        if (f) f.status = 'error'
+      }
+    }
+    save()
+  }
 
   generating.value = true
   abortController.value = new AbortController()
@@ -155,7 +234,8 @@ async function send(preset) {
   let answer = ''
   try {
     const history = session.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
-    for await (const evt of streamAgui(history.concat([{ role: 'user', content: text }]), abortController.value.signal)) {
+    const queryText = text || ('请分析我上传的文件：' + pending.map(a => a.name).join('、'))
+    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), abortController.value.signal)) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
@@ -409,6 +489,16 @@ onMounted(() => {
           <div v-for="m in messages" :key="m.id" class="ai-msg" :class="m.role">
             <div v-if="m.role === 'assistant'" class="ai-avatar">AI</div>
             <div class="ai-bubble">
+              <div v-if="m.files && m.files.length" class="ai-sent-files">
+                <div v-for="f in m.files" :key="f.id" class="ai-file-card" :class="'fk-' + f.kind">
+                  <span class="ai-file-ico">{{ f.label }}</span>
+                  <span class="ai-file-name" :title="f.name">{{ f.name }}</span>
+                  <span class="ai-file-size">{{ formatSize(f.size) }}</span>
+                  <span v-if="f.status === 'done'" class="ai-file-state ok">已入库</span>
+                  <span v-else-if="f.status === 'error'" class="ai-file-state err">上传失败</span>
+                  <span v-else-if="ATTACH_UPLOAD_ENABLED" class="ai-file-state">待上传</span>
+                </div>
+              </div>
               <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
                 <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text)"></div>
                 <AiWidget v-else :type="seg.widget.type" :data="seg.widget" />
@@ -421,16 +511,30 @@ onMounted(() => {
 
         <div class="ai-composer">
           <div class="ai-input-wrap">
-            <textarea
-              ref="inputEl"
-              v-model="input"
-              :placeholder="generating ? '正在生成中…' : '输入你的问题，Enter 发送，Shift+Enter 换行'"
-              :disabled="generating"
-              rows="2"
-              @keydown="onKeydown"
-            ></textarea>
+            <input ref="fileInputEl" type="file" :accept="ACCEPT_FILES" multiple class="ai-file-input" @change="onFilesPicked" />
+            <button class="ai-attach-btn" title="上传文件" :disabled="generating" @click="pickFiles">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <div class="ai-input-main">
+              <div v-if="attachments.length" class="ai-pending-files">
+                <div v-for="a in attachments" :key="a.id" class="ai-file-card" :class="'fk-' + a.kind">
+                  <span class="ai-file-ico">{{ a.label }}</span>
+                  <span class="ai-file-name" :title="a.name">{{ a.name }}</span>
+                  <span class="ai-file-size">{{ formatSize(a.size) }}</span>
+                  <span class="ai-file-del" title="移除" @click="removeAttachment(a.id)">×</span>
+                </div>
+              </div>
+              <textarea
+                ref="inputEl"
+                v-model="input"
+                :placeholder="generating ? '正在生成中…' : '输入你的问题，或上传文件，Enter 发送，Shift+Enter 换行'"
+                :disabled="generating"
+                rows="2"
+                @keydown="onKeydown"
+              ></textarea>
+            </div>
             <button v-if="generating" class="ai-stop" @click="stop">停止</button>
-            <button v-else class="ai-send" @click="send()" :disabled="!input.trim()">发送</button>
+            <button v-else class="ai-send" @click="send()" :disabled="!input.trim() && !attachments.length">发送</button>
           </div>
           <div class="ai-tip">{{ modeTip }}</div>
         </div>
