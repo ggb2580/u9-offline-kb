@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS kb_article (
     channel_key   VARCHAR(32)  NOT NULL,
     title         VARCHAR(200) NOT NULL,
     summary       VARCHAR(500),
-    content       TEXT,
+    content       LONGTEXT,
     keywords      VARCHAR(200),
     cover_image   VARCHAR(500),
     source_url    VARCHAR(500),

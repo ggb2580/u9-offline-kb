@@ -191,8 +191,10 @@ public class DocumentPipelineService {
         }
     }
 
+    private static final boolean ENRICH_ENABLED = Boolean.getBoolean("kb.enrich.enabled");
+
     private boolean shouldEnrich(KnowledgeDoc doc) {
-        return true;
+        return ENRICH_ENABLED;
     }
 
     private void runPostProcess(Long docId, int attempt, String text, int expectedSubtasks) {

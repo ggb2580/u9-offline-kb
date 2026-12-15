@@ -36,7 +36,7 @@ public class FilePreviewController {
         KnowledgeDoc doc = docMapper.selectById(id);
         if (doc == null) return ResponseEntity.notFound().build();
         try {
-            String text = indexService.readStoredText(doc);
+            String text = indexService.readTextByDocId(doc.getId());
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
                     .body(text == null ? "" : text);
@@ -44,6 +44,30 @@ public class FilePreviewController {
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
                     .body("");
+        }
+    }
+
+    @GetMapping("/doc/{id}/render")
+    public ResponseEntity<?> render(@PathVariable Long id) {
+        Path dir = java.nio.file.Paths.get("upload", "kbrender").toAbsolutePath().normalize();
+        Path file = dir.resolve("doc_" + id + ".html");
+        if (!java.nio.file.Files.exists(file)) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            String html = java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            String wrapped = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">"
+                    + "<style>body{font-family:system-ui,'Microsoft YaHei',sans-serif;margin:0;padding:20px 26px;color:#34405a;line-height:1.85;font-size:15px}"
+                    + "img{max-width:100%;height:auto;display:block;margin:12px auto 18px;border:1px solid #e8ecf4;border-radius:6px}"
+                    + "table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px}td,th{border:1px solid #e2e8f2;padding:6px 10px;word-break:break-all}"
+                    + ".kb-slide{border-bottom:1px dashed #e2e8f2;padding:14px 0}.kb-slide:last-child{border:0}"
+                    + ".kb-slide-no{font-size:12px;color:#94a3b8;background:#f1f5fb;padding:2px 10px;border-radius:10px;display:inline-block;margin-bottom:8px}"
+                    + "p{margin:4px 0}</style></head><body>" + html + "</body></html>";
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
+                    .body(wrapped);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("");
         }
     }
 

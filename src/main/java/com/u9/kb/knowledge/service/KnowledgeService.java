@@ -78,8 +78,6 @@ public class KnowledgeService {
                     kb.getChunkSize(), kb.getChunkOverlap(), kb.getStrategy(),
                     Boolean.TRUE.equals(kb.getEnableParentChild()),
                     kb.getParentChunkSize(), kb.getChildChunkSize());
-            doc.setStatus("PARSING");
-            docMapper.updateById(doc);
             return doc;
         } catch (Exception e) {
             doc.setStatus("FAILED");
@@ -114,14 +112,13 @@ public class KnowledgeService {
         KnowledgeDoc doc = docMapper.selectById(id);
         if (doc == null) throw new IllegalArgumentException("文档不存在");
         try {
-            String text = indexService.readStoredText(doc);
+            String text = indexService.readTextByDocId(id);
+            if (text == null || text.isBlank()) throw new IllegalArgumentException("该文档没有可读取的原文缓存");
             KnowledgeBase kb = loadKb(doc.getKbId());
             pipelineService.submit(id, text,
                     kb.getChunkSize(), kb.getChunkOverlap(), kb.getStrategy(),
                     Boolean.TRUE.equals(kb.getEnableParentChild()),
                     kb.getParentChunkSize(), kb.getChildChunkSize());
-            doc.setStatus("PARSING");
-            docMapper.updateById(doc);
         } catch (Exception e) {
             doc.setStatus("FAILED");
             doc.setErrorMsg(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
@@ -147,8 +144,6 @@ public class KnowledgeService {
                     kb.getChunkSize(), kb.getChunkOverlap(), kb.getStrategy(),
                     Boolean.TRUE.equals(kb.getEnableParentChild()),
                     kb.getParentChunkSize(), kb.getChildChunkSize());
-            doc.setStatus("PARSING");
-            docMapper.updateById(doc);
         } catch (Exception e) {
             doc.setStatus("FAILED");
             doc.setErrorMsg(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());

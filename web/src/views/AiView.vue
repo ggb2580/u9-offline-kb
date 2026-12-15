@@ -204,6 +204,10 @@ function previewTextUrl(docId) {
   return `/api/files/preview/doc/${docId}/text`
 }
 
+function renderUrl(docId) {
+  return `/api/files/preview/doc/${docId}/render`
+}
+
 async function loadPreviewText(p) {
   if (!p || !p.docId || isPdfType(p.fileType) || isImageType(p.fileType)) return
   p.loading = true
@@ -226,7 +230,6 @@ function previewFile(f) {
 function openSource(src) {
   if (!src || !src.docId) return
   sourcePreview.value = { ...src, fileType: src.fileType || (src.fileName || '').split('.').pop() || '', text: '', loading: false }
-  loadPreviewText(sourcePreview.value)
 }
 
 function isImageType(t) {
@@ -720,16 +723,12 @@ onMounted(() => {
           <button class="pv-close" title="关闭" @click="sourcePreview = null">×</button>
         </div>
         <div class="pv-toolbar">
-          <span class="pv-toolbar-label">文档内容</span>
+          <span class="pv-toolbar-label">带图原文</span>
+          <a class="pv-toolbar-btn" :href="previewUrl(sourcePreview.docId)" target="_blank">新窗口打开</a>
           <a class="pv-toolbar-btn" :href="previewUrl(sourcePreview.docId) + '?download=true'" target="_blank">下载原文件</a>
         </div>
         <div class="pv-body">
-          <iframe v-if="isPdfType(sourcePreview.fileType) || isImageType(sourcePreview.fileType)"
-                  :src="previewUrl(sourcePreview.docId)" class="pv-frame" title="文档预览"></iframe>
-          <div v-else class="pv-text-wrap">
-            <div v-if="sourcePreview.loading" class="pv-loading">正在加载文档内容…</div>
-            <pre v-else class="pv-text">{{ sourcePreview.text || sourcePreview.excerpt || '（此文档暂无可预览的文本内容）' }}</pre>
-          </div>
+          <iframe :src="renderUrl(sourcePreview.docId)" class="pv-frame" title="文档预览"></iframe>
         </div>
       </div>
     </div>
