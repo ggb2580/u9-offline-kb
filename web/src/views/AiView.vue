@@ -192,22 +192,41 @@ function removeAttachment(id) {
 async function uploadAttachments(list, sessionId) {
   if (!list.length) return []
   const body = await chatFileApi.upload(list.map(a => a.file), sessionId)
-  const docs = (body && body.data) || []
-  return docs
-}
-
-function previewFile(f) {
-  if (!f || !f.docId) return
-  filePreview.value = { docId: f.docId, name: f.name, fileType: (f.name.split('.').pop() || '').toLowerCase() }
-}
-
-function openSource(src) {
-  if (!src || !src.docId) return
-  sourcePreview.value = src
+  if (!Array.isArray(body)) return []
+  return body
 }
 
 function previewUrl(docId) {
   return `/api/files/preview/doc/${docId}`
+}
+
+function previewTextUrl(docId) {
+  return `/api/files/preview/doc/${docId}/text`
+}
+
+async function loadPreviewText(p) {
+  if (!p || !p.docId || isPdfType(p.fileType) || isImageType(p.fileType)) return
+  p.loading = true
+  try {
+    const res = await fetch(previewTextUrl(p.docId))
+    p.text = await res.text()
+  } catch (e) {
+    p.text = p.excerpt || '无法加载文件内容'
+  } finally {
+    p.loading = false
+  }
+}
+
+function previewFile(f) {
+  if (!f || !f.docId) return
+  filePreview.value = { docId: f.docId, name: f.name, title: f.name, fileType: (f.name.split('.').pop() || '').toLowerCase(), text: '', loading: false }
+  loadPreviewText(filePreview.value)
+}
+
+function openSource(src) {
+  if (!src || !src.docId) return
+  sourcePreview.value = { ...src, fileType: src.fileType || (src.fileName || '').split('.').pop() || '', text: '', loading: false }
+  loadPreviewText(sourcePreview.value)
 }
 
 function isImageType(t) {
@@ -240,7 +259,7 @@ async function send(preset) {
       const msg = session.messages[session.messages.length - 1]
       for (let i = 0; i < docs.length; i++) {
         const f = (msg.files || []).find(x => x.name === docs[i].fileName) || (msg.files || [])[i]
-        if (f) { f.status = docs[i].status === 'READY' ? 'done' : 'error'; f.docId = docs[i].id }
+        if (f) { f.status = docs[i].status === 'READY' ? 'done' : 'error'; f.docId = docs[i].id; f.fileType = docs[i].fileType }
       }
     } catch (e) {
       const msg = session.messages[session.messages.length - 1]
@@ -591,16 +610,24 @@ onMounted(() => {
             <div v-if="m.role === 'assistant'" class="ai-avatar">AI</div>
             <div class="ai-bubble" @click="onBubbleClick($event, m)">
               <div v-if="m.files && m.files.length" class="ai-sent-files">
-                <div v-for="f in m.files" :key="f.id" class="ai-file-card" :class="'fk-' + f.kind"
-                     :data-doc-id="f.docId || ''" :data-file-name="f.name"
-                     :style="f.docId ? 'cursor:pointer' : ''">
-                  <span class="ai-file-ico">{{ f.label }}</span>
-                  <span class="ai-file-name" :title="f.name">{{ f.name }}</span>
-                  <span class="ai-file-size">{{ formatSize(f.size) }}</span>
-                  <span v-if="f.status === 'done'" class="ai-file-state ok">可预览</span>
-                  <span v-else-if="f.status === 'error'" class="ai-file-state err">上传失败</span>
-                  <span v-else-if="f.status === 'uploading'" class="ai-file-state">解析中…</span>
-                </div>
+                <button v-for="f in m.files" :key="f.id" type="button" class="ai-file-card sent" :class="'fk-' + f.kind"
+                        :data-doc-id="f.docId || ''" :data-file-name="f.name"
+                        :disabled="!f.docId" :title="f.docId ? '点击预览 ' + f.name : f.name"
+                        @click.stop="previewFile(f)">
+                  <span class="ai-file-ico">
+                    <svg v-if="f.kind==='pdf'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                    <svg v-else-if="f.kind==='excel'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+                    <svg v-else-if="f.kind==='image'" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    <svg v-else viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+                  </span>
+                  <span class="ai-file-meta">
+                    <span class="ai-file-name" :title="f.name">{{ f.name }}</span>
+                    <span class="ai-file-size">{{ formatSize(f.size) }}</span>
+                  </span>
+                  <span v-if="f.status === 'error'" class="ai-file-state err">失败</span>
+                  <span v-else-if="f.status === 'uploading'" class="ai-file-state">解析中</span>
+                  <svg v-else class="ai-file-eye" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
               </div>
               <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
                 <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text, m.sources)"></div>
@@ -636,10 +663,17 @@ onMounted(() => {
             </button>
             <div class="ai-input-main">
               <div v-if="attachments.length" class="ai-pending-files">
-                <div v-for="a in attachments" :key="a.id" class="ai-file-card" :class="'fk-' + a.kind">
-                  <span class="ai-file-ico">{{ a.label }}</span>
-                  <span class="ai-file-name" :title="a.name">{{ a.name }}</span>
-                  <span class="ai-file-size">{{ formatSize(a.size) }}</span>
+                <div v-for="a in attachments" :key="a.id" class="ai-file-card pending" :class="'fk-' + a.kind">
+                  <span class="ai-file-ico">
+                    <svg v-if="a.kind==='pdf'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                    <svg v-else-if="a.kind==='excel'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+                    <svg v-else-if="a.kind==='image'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+                  </span>
+                  <span class="ai-file-meta">
+                    <span class="ai-file-name" :title="a.name">{{ a.name }}</span>
+                    <span class="ai-file-size">{{ formatSize(a.size) }}</span>
+                  </span>
                   <span class="ai-file-del" title="移除" @click="removeAttachment(a.id)">×</span>
                 </div>
               </div>
@@ -673,47 +707,56 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="sourcePreview" class="ai-fb-mask" @click.self="sourcePreview = null">
-      <div class="ai-preview-dialog">
-        <div class="ai-preview-head">
-          <div>
+    <div v-if="sourcePreview" class="pv-mask" @click.self="sourcePreview = null">
+      <div class="pv-dialog">
+        <div class="pv-head">
+          <div class="pv-head-icon" :class="'pv-ico-' + fileKind(sourcePreview.fileName || sourcePreview.title).cls">
+            {{ fileKind(sourcePreview.fileName || sourcePreview.title).label }}
+          </div>
+          <div class="pv-head-info">
             <h3>{{ sourcePreview.fileName || sourcePreview.title }}</h3>
-            <p>来源 · {{ sourcePreview.title }}</p>
+            <p>知识库文档 · {{ sourcePreview.title }}</p>
           </div>
-          <button class="ai-preview-close" @click="sourcePreview = null">×</button>
+          <button class="pv-close" title="关闭" @click="sourcePreview = null">×</button>
         </div>
-        <div class="ai-preview-body">
+        <div class="pv-toolbar">
+          <span class="pv-toolbar-label">文档内容</span>
+          <a class="pv-toolbar-btn" :href="previewUrl(sourcePreview.docId) + '?download=true'" target="_blank">下载原文件</a>
+        </div>
+        <div class="pv-body">
           <iframe v-if="isPdfType(sourcePreview.fileType) || isImageType(sourcePreview.fileType)"
-                  :src="previewUrl(sourcePreview.docId)" class="ai-preview-frame"></iframe>
-          <div v-else class="ai-preview-text">
-            <div class="ai-preview-label">命中的原文片段</div>
-            <pre>{{ sourcePreview.excerpt }}</pre>
+                  :src="previewUrl(sourcePreview.docId)" class="pv-frame" title="文档预览"></iframe>
+          <div v-else class="pv-text-wrap">
+            <div v-if="sourcePreview.loading" class="pv-loading">正在加载文档内容…</div>
+            <pre v-else class="pv-text">{{ sourcePreview.text || sourcePreview.excerpt || '（此文档暂无可预览的文本内容）' }}</pre>
           </div>
-        </div>
-        <div class="ai-preview-foot">
-          <a :href="previewUrl(sourcePreview.docId) + '?download=true'" target="_blank">下载原始文件</a>
         </div>
       </div>
     </div>
 
-    <div v-if="filePreview" class="ai-fb-mask" @click.self="filePreview = null">
-      <div class="ai-preview-dialog">
-        <div class="ai-preview-head">
-          <div>
+    <div v-if="filePreview" class="pv-mask" @click.self="filePreview = null">
+      <div class="pv-dialog">
+        <div class="pv-head">
+          <div class="pv-head-icon" :class="'pv-ico-' + fileKind(filePreview.name).cls">
+            {{ fileKind(filePreview.name).label }}
+          </div>
+          <div class="pv-head-info">
             <h3>{{ filePreview.name }}</h3>
-            <p>会话文件预览</p>
+            <p>会话文件 · 本次对话临时文件</p>
           </div>
-          <button class="ai-preview-close" @click="filePreview = null">×</button>
+          <button class="pv-close" title="关闭" @click="filePreview = null">×</button>
         </div>
-        <div class="ai-preview-body">
+        <div class="pv-toolbar">
+          <span class="pv-toolbar-label">文档内容</span>
+          <a class="pv-toolbar-btn" :href="previewUrl(filePreview.docId) + '?download=true'" target="_blank">下载原文件</a>
+        </div>
+        <div class="pv-body">
           <iframe v-if="isPdfType(filePreview.fileType) || isImageType(filePreview.fileType)"
-                  :src="previewUrl(filePreview.docId)" class="ai-preview-frame"></iframe>
-          <div v-else class="ai-preview-text">
-            <div class="ai-preview-label">该文件格式浏览器不支持内嵌预览，请下载查看</div>
+                  :src="previewUrl(filePreview.docId)" class="pv-frame" title="文件预览"></iframe>
+          <div v-else class="pv-text-wrap">
+            <div v-if="filePreview.loading" class="pv-loading">正在加载文件内容…</div>
+            <pre v-else class="pv-text">{{ filePreview.text || '（此文件暂无可预览的文本内容）' }}</pre>
           </div>
-        </div>
-        <div class="ai-preview-foot">
-          <a :href="previewUrl(filePreview.docId) + '?download=true'" target="_blank">下载原始文件</a>
         </div>
       </div>
     </div>

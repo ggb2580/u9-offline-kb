@@ -18,8 +18,9 @@ import java.util.Map;
 @Service
 public class RetrievalService {
 
-    private static final int TOP_K = 5;
+    private static final int TOP_K = 6;
     private static final double MIN_SCORE = 0.12;
+    private static final double SESSION_BOOST = 1.8;
 
     private final KnowledgeChunkMapper chunkMapper;
     private final KnowledgeDocMapper docMapper;
@@ -63,6 +64,7 @@ public class RetrievalService {
             queryVec = List.of();
         }
 
+        boolean hasSession = sessionId != null && !sessionId.isBlank();
         List<Hit> scored = new ArrayList<>();
         for (int i = 0; i < chunks.size(); i++) {
             KnowledgeChunk c = chunks.get(i);
@@ -74,9 +76,14 @@ public class RetrievalService {
                 }
             }
             double kwScore = keywordScore(query, c.getContent());
-            double score = vecScore * 0.75 + kwScore * 0.25;
+            double score = vecScore * 0.7 + kwScore * 0.3;
+            KnowledgeDoc doc = docById.get(c.getDocId());
+            boolean isSessionDoc = hasSession && doc != null && sessionId.equals(doc.getSessionId());
+            if (isSessionDoc) {
+                score *= SESSION_BOOST;
+                score = Math.max(score, 0.3);
+            }
             if (score >= MIN_SCORE) {
-                KnowledgeDoc doc = docById.get(c.getDocId());
                 scored.add(toHit(c.getId(), doc, c.getContent(), score));
             }
         }
@@ -88,18 +95,44 @@ public class RetrievalService {
                 String content = "问：" + faq.getQuestion() + "\n答：" + faq.getAnswer();
                 double kw = keywordScore(query, content);
                 double score = kw * 0.85;
+                KnowledgeDoc doc = docById.get(faq.getDocId());
+                if (hasSession && doc != null && sessionId.equals(doc.getSessionId())) score *= SESSION_BOOST;
                 if (score >= MIN_SCORE) {
-                    KnowledgeDoc doc = docById.get(faq.getDocId());
                     Hit base = toHit(-faq.getId(), doc, content, score);
-                    scored.add(new Hit(base.chunkId(), base.docId(), base.title() + " · FAQ", base.content(),
+                    scored.add(new Hit(base.chunkId(), base.docId(), base.title(), base.content(),
                             base.score(), base.fileName(), base.fileType(), base.rawFilePath(), base.sourceType()));
                 }
             }
         }
 
         scored.sort(Comparator.comparingDouble(Hit::score).reversed());
-        if (scored.size() > TOP_K) return scored.subList(0, TOP_K);
-        return scored;
+        return aggregateByDoc(scored);
+    }
+
+    private List<Hit> aggregateByDoc(List<Hit> hits) {
+        Map<Long, List<Hit>> grouped = new java.util.LinkedHashMap<>();
+        for (Hit h : hits) {
+            Long key = h.docId() == null ? Long.valueOf(h.chunkId()) : h.docId();
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(h);
+        }
+        List<Hit> result = new ArrayList<>();
+        for (List<Hit> group : grouped.values()) {
+            Hit best = group.get(0);
+            double topScore = best.score();
+            StringBuilder merged = new StringBuilder();
+            int limit = 900;
+            for (Hit h : group) {
+                String piece = h.content() == null ? "" : h.content().trim();
+                if (piece.isEmpty() || merged.length() >= limit) continue;
+                if (merged.length() > 0) merged.append("\n…\n");
+                merged.append(piece.length() > limit - merged.length() ? piece.substring(0, limit - merged.length()) : piece);
+            }
+            result.add(new Hit(best.chunkId(), best.docId(), best.title(), merged.toString(), topScore,
+                    best.fileName(), best.fileType(), best.rawFilePath(), best.sourceType()));
+        }
+        result.sort(Comparator.comparingDouble(Hit::score).reversed());
+        if (result.size() > TOP_K) return result.subList(0, TOP_K);
+        return result;
     }
 
     private Hit toHit(Long chunkId, KnowledgeDoc doc, String content, double score) {

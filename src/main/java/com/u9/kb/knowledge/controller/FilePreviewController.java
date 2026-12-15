@@ -22,10 +22,29 @@ public class FilePreviewController {
 
     private final KnowledgeDocMapper docMapper;
     private final RawFileStore rawFileStore;
+    private final com.u9.kb.knowledge.service.KnowledgeIndexService indexService;
 
-    public FilePreviewController(KnowledgeDocMapper docMapper, RawFileStore rawFileStore) {
+    public FilePreviewController(KnowledgeDocMapper docMapper, RawFileStore rawFileStore,
+                                 com.u9.kb.knowledge.service.KnowledgeIndexService indexService) {
         this.docMapper = docMapper;
         this.rawFileStore = rawFileStore;
+        this.indexService = indexService;
+    }
+
+    @GetMapping("/doc/{id}/text")
+    public ResponseEntity<?> text(@PathVariable Long id) {
+        KnowledgeDoc doc = docMapper.selectById(id);
+        if (doc == null) return ResponseEntity.notFound().build();
+        try {
+            String text = indexService.readStoredText(doc);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
+                    .body(text == null ? "" : text);
+        } catch (Exception e) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
+                    .body("");
+        }
     }
 
     @GetMapping("/doc/{id}")
