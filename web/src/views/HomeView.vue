@@ -34,6 +34,38 @@ const outlineOpen = ref(true)
 const outlineHover = ref(false)
 const outlineVisible = computed(() => articleOutline.value.length > 0)
 
+const MID_MIN = 200
+const MID_MAX = 520
+const midWidth = ref(Math.min(MID_MAX, Math.max(MID_MIN, Number(localStorage.getItem('kb_dir_width')) || 248)))
+const midResizing = ref(false)
+const midPanelStyle = computed(() => {
+  const s = {}
+  if (!centerClosed.value) { s.width = midWidth.value + 'px'; s.minWidth = midWidth.value + 'px' }
+  if (westCollapsed.value) s.marginLeft = '0'
+  return s
+})
+
+function onMidResizeStart(e) {
+  const startX = e.clientX
+  const startW = midWidth.value
+  midResizing.value = true
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'col-resize'
+  function move(ev) {
+    midWidth.value = Math.max(MID_MIN, Math.min(MID_MAX, startW + ev.clientX - startX))
+  }
+  function up() {
+    midResizing.value = false
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
+    localStorage.setItem('kb_dir_width', String(midWidth.value))
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseup', up)
+  }
+  window.addEventListener('mousemove', move)
+  window.addEventListener('mouseup', up)
+}
+
 const navLinks = [
   { label: '基本操作', keyword: '用户操作' },
   { label: '常见问题', keyword: '常见问题' },
@@ -393,8 +425,12 @@ watch(() => store.channelKey, async () => {
         </div>
       </div>
 
-      <div id="midPanel" class="panel" :style="westCollapsed ? { marginLeft: '0' } : {}">
-        <div class="phead">目录<span class="x" @click="centerClosed = true">×</span></div>
+      <div id="midPanel" class="panel" :class="{ collapsed: centerClosed, resizing: midResizing }" :style="midPanelStyle">
+        <div class="phead" :title="centerClosed ? '展开目录' : '收起目录'" @click="centerClosed = !centerClosed">
+          <template v-if="!centerClosed"><span>目录</span><span class="collapse">«</span></template>
+          <span v-else class="mid-collapsed-label">目录</span>
+        </div>
+        <div class="mid-resizer" v-show="!centerClosed" title="拖动调整目录宽度" @mousedown.prevent="onMidResizeStart"></div>
         <div class="pbody" v-show="!centerClosed">
           <SkeletonList v-if="booting" :rows="6" />
           <div v-else-if="!dirGroups.length" class="empty">暂无目录</div>
