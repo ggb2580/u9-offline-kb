@@ -1,5 +1,6 @@
 package com.u9.kb.rag.pipeline;
 
+import com.u9.kb.rag.RagConstants;
 import com.u9.kb.rag.chunker.Patterns;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +22,29 @@ public class QueryExpansionService {
             "should", "may", "might", "must", "can", "to", "of", "in", "for", "on",
             "with", "at", "by", "from", "as", "into", "through", "about",
             "what", "how", "why", "when", "where", "which", "who", "whom", "whose"));
+
+    private static final List<List<String>> SYNONYM_GROUPS = List.of(
+            List.of("采购订单", "采购单", "采购定单", "PO"),
+            List.of("收货单", "收料单", "入库单", "收货"),
+            List.of("入库", "入库单", "入库登记", "验收入库"),
+            List.of("出库", "出库单", "领料", "发料"),
+            List.of("应付", "应付款", "应付账款", "对账"),
+            List.of("应收", "应收款", "应收账款", "收款"),
+            List.of("发票", "进项发票", "销项发票", "开票"),
+            List.of("供应商", "供货商", "厂商", "客商"),
+            List.of("客户", "客商", "往来单位"),
+            List.of("审批", "审核", "批准", "审批流程"),
+            List.of("流程", "业务流程", "单据流程", "审批流"),
+            List.of("库存", "库存量", "现存", "结存"),
+            List.of("物料", "存货", "商品", "料品"),
+            List.of("部门", "组织", "业务部门"),
+            List.of("固定资产", "资产卡片", "资产领用", "资产"),
+            List.of("订单", "销售订单", "销售单"),
+            List.of("退货", "退料", "退回"),
+            List.of("盘点", "盘存", "抽盘"),
+            List.of("导出", "下载", "导出数据"),
+            List.of("报表", "统计表", "查询报表")
+    );
 
     public List<String> expand(String query) {
         List<String> expansions = new ArrayList<>();
@@ -53,10 +77,33 @@ public class QueryExpansionService {
         if (!cleaned.equals(q)) {
             addIfNew(cleaned, expansions, seen);
         }
-        if (expansions.size() > 5) {
-            return new ArrayList<>(expansions.subList(0, 5));
+        addSynonymVariants(q, expansions, seen);
+        if (expansions.size() > RagConstants.QUERY_MAX_VARIANTS) {
+            return new ArrayList<>(expansions.subList(0, RagConstants.QUERY_MAX_VARIANTS));
         }
         return expansions;
+    }
+
+    private void addSynonymVariants(String query, List<String> expansions, Set<String> seen) {
+        String q = query.toLowerCase(Locale.ROOT);
+        for (List<String> group : SYNONYM_GROUPS) {
+            String matched = null;
+            for (String term : group) {
+                if (q.contains(term.toLowerCase(Locale.ROOT))) {
+                    matched = term;
+                    break;
+                }
+            }
+            if (matched == null) {
+                continue;
+            }
+            for (String synonym : group) {
+                if (synonym.equalsIgnoreCase(matched)) {
+                    continue;
+                }
+                addIfNew(query.replace(matched, synonym), expansions, seen);
+            }
+        }
     }
 
     private void addIfNew(String s, List<String> expansions, Set<String> seen) {

@@ -24,8 +24,9 @@ public final class Bm25 {
         String lower = text.toLowerCase();
         Matcher m = WORD.matcher(lower);
         while (m.find()) {
-            if (m.group().length() > 1) {
-                tokens.add(m.group());
+            String word = m.group();
+            if (word.length() > 1) {
+                tokens.add(stemEnglish(word));
             }
         }
         StringBuilder han = new StringBuilder();
@@ -47,6 +48,51 @@ public final class Bm25 {
             tokens.add(han.toString());
         }
         return tokens;
+    }
+
+    private static String stemEnglish(String word) {
+        int len = word.length();
+        if (len <= 4) {
+            return word;
+        }
+        if (word.endsWith("ies") && len > 5) {
+            return word.substring(0, len - 3) + "y";
+        }
+        if (word.endsWith("sses")) {
+            return word.substring(0, len - 2);
+        }
+        if (word.endsWith("ing") && len > 6 && !word.endsWith("thing")) {
+            String stem = word.substring(0, len - 3);
+            if (isDoubleConsonant(stem)) {
+                return stem.substring(0, stem.length() - 1);
+            }
+            return stem;
+        }
+        if (word.endsWith("ed") && len > 5) {
+            String stem = word.substring(0, len - 2);
+            if (isDoubleConsonant(stem)) {
+                return stem.substring(0, stem.length() - 1);
+            }
+            return stem;
+        }
+        if (word.endsWith("es") && len > 5 && (word.endsWith("ses") || word.endsWith("xes") || word.endsWith("ches") || word.endsWith("shes"))) {
+            return word.substring(0, len - 2);
+        }
+        if (word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is")) {
+            return word.substring(0, len - 1);
+        }
+        return word;
+    }
+
+    private static boolean isDoubleConsonant(String s) {
+        if (s.length() < 2) {
+            return false;
+        }
+        char a = s.charAt(s.length() - 1);
+        char b = s.charAt(s.length() - 2);
+        return a == b && "bcdfghjklmnpqrstvwxyz".indexOf(a) >= 0
+                && "aeiou".indexOf(b) < 0 && s.length() >= 3
+                && "aeiou".indexOf(s.charAt(s.length() - 3)) >= 0;
     }
 
     private static void addBigrams(String han, List<String> tokens) {

@@ -8,6 +8,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,7 +47,18 @@ public class RerankService {
         int topK = cfg.effectiveRerankTopK();
         double threshold = cfg.effectiveRerankThreshold();
 
-        Map<Integer, Double> modelScores = scoreWithLLM(query, pool);
+        String provider = configService.get("rerankProvider", "model");
+        Map<Integer, Double> modelScores = null;
+        if (!"off".equalsIgnoreCase(provider)) {
+            if ("llm".equalsIgnoreCase(provider)) {
+                modelScores = scoreWithLLM(query, pool);
+            } else {
+                modelScores = scoreWithRerankModel(query, pool);
+                if (modelScores == null || modelScores.isEmpty()) {
+                    modelScores = scoreWithLLM(query, pool);
+                }
+            }
+        }
         if (modelScores == null || modelScores.isEmpty()) {
             List<ScoredChunk> fallback = new ArrayList<>(pool);
             fallback.sort(Comparator.comparingDouble(ScoredChunk::getScore).reversed());
@@ -103,6 +121,97 @@ public class RerankService {
                 + RagSettings.compositeBaseWeight() * baseScore
                 + RagSettings.compositeSourceWeight() * sourceWeight;
         return Math.max(0, Math.min(1, composite));
+    }
+
+    private Map<Integer, Double> scoreWithRerankModel(String query, List<ScoredChunk> pool) {
+        String apiKey = configService.get("rerankApiKey", configService.get("embeddingApiKey", ""));
+        if (apiKey == null || apiKey.isBlank() || pool.isEmpty()) {
+            return null;
+        }
+        String baseUrl = configService.get("rerankBaseUrl", "https://api.siliconflow.cn/v1/rerank");
+        String model = configService.get("rerankModel", "BAAI/bge-reranker-v2-m3");
+        List<String> docs = new ArrayList<>();
+        for (ScoredChunk c : pool) {
+            String passage = c.passage();
+            docs.add(passage.length() > 1200 ? passage.substring(0, 1200) : passage);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("query", query);
+        body.put("documents", docs);
+        body.put("top_n", docs.size());
+        try {
+            String json = objectMapper.writeValueAsString(body);
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(normalizeRerankUrl(baseUrl)))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+            HttpResponse<String> resp = buildClient().send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() / 100 != 2) {
+                return null;
+            }
+            JsonNode root = objectMapper.readTree(resp.body());
+            JsonNode results = root.get("results");
+            if (results == null || !results.isArray()) {
+                return null;
+            }
+            Map<Integer, Double> map = new HashMap<>();
+            for (JsonNode item : results) {
+                JsonNode idx = item.get("index");
+                JsonNode score = item.get("relevance_score");
+                if (idx == null || score == null) {
+                    continue;
+                }
+                int i = idx.asInt();
+                if (i >= 0 && i < pool.size()) {
+                    map.put(i, Math.max(0, Math.min(1, score.asDouble())));
+                }
+            }
+            return map.isEmpty() ? null : map;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String normalizeRerankUrl(String raw) {
+        String s = raw == null || raw.isBlank() ? "https://api.siliconflow.cn/v1/rerank" : raw.trim();
+        if (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        if (!s.endsWith("/rerank")) {
+            s = s + "/rerank";
+        }
+        return s;
+    }
+
+    private HttpClient buildClient() {
+        HttpClient.Builder b = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15));
+        String proxy = firstEnv("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy");
+        if (proxy != null && !proxy.isBlank()) {
+            try {
+                URI pu = URI.create(proxy);
+                Proxy p = new Proxy(Proxy.Type.HTTP, new InetSocketAddress(pu.getHost(), pu.getPort()));
+                b.proxy(new java.net.ProxySelector() {
+                    public List<Proxy> select(URI uri) { return List.of(p); }
+                    public void connectFailed(URI uri, java.net.SocketAddress sa, java.io.IOException ioe) { }
+                });
+            } catch (Exception ignored) {
+            }
+        }
+        return b.build();
+    }
+
+    private String firstEnv(String... keys) {
+        for (String k : keys) {
+            String v = System.getenv(k);
+            if (v != null && !v.isBlank()) {
+                return v;
+            }
+        }
+        return null;
     }
 
     private Map<Integer, Double> scoreWithLLM(String query, List<ScoredChunk> pool) {

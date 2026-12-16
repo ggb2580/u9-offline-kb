@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class HybridRetrievalService {
@@ -30,6 +31,9 @@ public class HybridRetrievalService {
     private final EmbeddingService embeddingService;
     private final RerankService rerankService;
     private final QueryExpansionService expansionService;
+
+    private final AtomicLong vectorParseFailures = new AtomicLong();
+    private final AtomicLong vectorDimMismatches = new AtomicLong();
 
     public HybridRetrievalService(KnowledgeDocMapper docMapper, KnowledgeChunkMapper chunkMapper,
                                   KnowledgeFaqMapper faqMapper, EmbeddingService embeddingService,
@@ -43,6 +47,14 @@ public class HybridRetrievalService {
     }
 
     public record RetrieveResult(List<ScoredChunk> chunks, String intent, boolean needsRetrieval) {
+    }
+
+    public long getVectorParseFailures() {
+        return vectorParseFailures.get();
+    }
+
+    public long getVectorDimMismatches() {
+        return vectorDimMismatches.get();
     }
 
     public RetrieveResult retrieve(String query, String sessionId, RetrievalConfig cfg,
@@ -90,7 +102,15 @@ public class HybridRetrievalService {
         int matchCount = normalizedMatchCount(cfg.effectiveEmbeddingTopK());
         int poolSize = Math.min(matchCount * 5, RagConstants.MAX_RETRIEVAL_POOL_SIZE);
 
-        List<ScoredChunk> vectorResults = vectorRecall(query, corpus, cfg, poolSize);
+        Map<Long, KnowledgeChunk> chunkById = new HashMap<>();
+        for (KnowledgeChunk c : chunks) {
+            chunkById.put(c.getId(), c);
+        }
+
+        boolean embeddingLocal = embeddingService.isLocalMode();
+        List<ScoredChunk> vectorResults = embeddingLocal
+                ? new ArrayList<>()
+                : vectorRecall(query, corpus, cfg, poolSize, chunkById);
         List<ScoredChunk> keywordResults = keywordRecall(query, corpus, cfg, poolSize);
 
         if (keywordResults.isEmpty() && expansionService != null) {
@@ -111,7 +131,7 @@ public class HybridRetrievalService {
             fused = new ArrayList<>(fused.subList(0, poolSize));
         }
 
-        fused = enrichWithContext(fused, chunks, docById);
+        fused = enrichWithContext(fused, chunkById, docById);
 
         if (enableRerank) {
             RerankService.RerankResult rr = rerankService.rerank(query, fused, cfg);
@@ -132,7 +152,8 @@ public class HybridRetrievalService {
         return Math.min(requested, RagConstants.MAX_RETRIEVAL_POOL_SIZE);
     }
 
-    private List<ScoredChunk> vectorRecall(String query, List<ScoredChunk> corpus, RetrievalConfig cfg, int topK) {
+    private List<ScoredChunk> vectorRecall(String query, List<ScoredChunk> corpus, RetrievalConfig cfg, int topK,
+                                           Map<Long, KnowledgeChunk> chunkById) {
         List<ScoredChunk> out = new ArrayList<>();
         List<float[]> qVec;
         try {
@@ -145,12 +166,17 @@ public class HybridRetrievalService {
         }
         float[] q = qVec.get(0);
         for (ScoredChunk c : corpus) {
-            KnowledgeChunk kc = chunkById(c.getChunkId());
+            KnowledgeChunk kc = chunkById.get(c.getChunkId());
             if (kc == null || kc.getEmbedding() == null || kc.getEmbedding().isBlank()) {
                 continue;
             }
             float[] v = parseVec(kc.getEmbedding());
+            if (v.length == 0) {
+                vectorParseFailures.incrementAndGet();
+                continue;
+            }
             if (v.length != q.length) {
+                vectorDimMismatches.incrementAndGet();
                 continue;
             }
             double score = cosine(q, v);
@@ -166,12 +192,6 @@ public class HybridRetrievalService {
             return new ArrayList<>(out.subList(0, topK));
         }
         return out;
-    }
-
-    private final Map<Long, KnowledgeChunk> chunkIndex = new HashMap<>();
-
-    private KnowledgeChunk chunkById(Long id) {
-        return chunkIndex.get(id);
     }
 
     private List<ScoredChunk> keywordRecall(String query, List<ScoredChunk> corpus, RetrievalConfig cfg, int topK) {
@@ -231,14 +251,8 @@ public class HybridRetrievalService {
         return out;
     }
 
-    private List<ScoredChunk> enrichWithContext(List<ScoredChunk> hits, List<KnowledgeChunk> allChunks,
+    private List<ScoredChunk> enrichWithContext(List<ScoredChunk> hits, Map<Long, KnowledgeChunk> byId,
                                                 Map<Long, KnowledgeDoc> docById) {
-        chunkIndex.clear();
-        Map<Long, KnowledgeChunk> byId = new HashMap<>();
-        for (KnowledgeChunk c : allChunks) {
-            byId.put(c.getId(), c);
-            chunkIndex.put(c.getId(), c);
-        }
         Set<Long> added = new HashSet<>();
         for (ScoredChunk h : hits) {
             added.add(h.getChunkId());
