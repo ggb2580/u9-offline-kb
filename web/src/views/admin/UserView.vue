@@ -1,14 +1,18 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { scheduleToast } from '../../utils/toast'
 import { useRouter } from 'vue-router'
 import { accessApi } from '../../api'
+import Pager from '../../components/Pager.vue'
 
 const router = useRouter()
 const users = ref([])
 const loading = ref(false)
 const toast = ref(null)
 const busy = ref(null)
+const current = ref(1)
+const pageSize = ref(15)
+const pagedUsers = computed(() => users.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
@@ -58,7 +62,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="u in users" :key="u.id">
+          <tr v-for="u in pagedUsers" :key="u.id">
             <td>{{ u.id }}</td>
             <td>{{ u.account }}</td>
             <td>{{ u.name || '-' }}</td>
@@ -75,6 +79,7 @@ onMounted(load)
         </tbody>
       </table>
     </div>
+    <Pager v-model:current="current" v-model:page-size="pageSize" :total="users.length" storage-key="users" />
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
   </div>
 </template>

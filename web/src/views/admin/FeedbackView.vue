@@ -1,13 +1,17 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { feedbackApi } from '../../api'
 import { scheduleToast } from '../../utils/toast'
+import Pager from '../../components/Pager.vue'
 
 const items = ref([])
 const filter = ref('PENDING')
 const loading = ref(false)
 const toast = ref(null)
 const busyId = ref(null)
+const current = ref(1)
+const pageSize = ref(10)
+const pagedItems = computed(() => items.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
 
 function notify(msg) {
   toast.value = msg
@@ -72,7 +76,7 @@ onMounted(load)
         <h2>反馈审核</h2>
         <p>用户对 AI 回答的点踩与纠错会进入这里。审核通过后才会沉淀进知识库，避免 AI 输出直接污染知识源。</p>
       </div>
-      <select v-model="filter" @change="load">
+      <select v-model="filter" @change="current = 1; load()">
         <option value="PENDING">待审核</option>
         <option value="APPROVED">已通过</option>
         <option value="REJECTED">已忽略</option>
@@ -83,7 +87,7 @@ onMounted(load)
     <div v-if="loading" class="fb-empty">加载中…</div>
     <div v-else-if="!items.length" class="fb-empty">当前筛选下暂无反馈</div>
     <div v-else class="fb-list">
-      <div v-for="f in items" :key="f.id" class="fb-card">
+      <div v-for="f in pagedItems" :key="f.id" class="fb-card">
         <div class="fb-meta">
           <span class="fb-status" :class="'fb-s-' + (f.status || '').toLowerCase()">
             {{ f.status === 'PENDING' ? '待审核' : f.status === 'APPROVED' ? '已通过' : '已忽略' }}
@@ -101,6 +105,8 @@ onMounted(load)
         </div>
       </div>
     </div>
+
+    <Pager v-if="items.length" v-model:current="current" v-model:page-size="pageSize" :total="items.length" storage-key="feedback" />
 
     <div v-if="toast" class="fb-toast">{{ toast }}</div>
   </div>

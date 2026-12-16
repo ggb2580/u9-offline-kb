@@ -3,11 +3,14 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { scheduleToast } from '../../utils/toast'
 import { useRoute } from 'vue-router'
 import { fileApi } from '../../api'
+import Pager from '../../components/Pager.vue'
 
 const route = useRoute()
 const files = ref([])
 const toast = ref(null)
 const uploading = ref(false)
+const current = ref(1)
+const pageSize = ref(15)
 
 const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg', '.ico']
 const isImageMode = computed(() => route.query.type !== 'attachment')
@@ -19,6 +22,8 @@ const visibleFiles = computed(() => {
     return isImageMode.value ? isImg : !isImg
   })
 })
+
+const pagedFiles = computed(() => visibleFiles.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
 
 function showToast(msg, type = '') {
   toast.value = { msg, type }
@@ -59,7 +64,7 @@ function formatSize(size) {
   return (size / 1024 / 1024).toFixed(1) + ' MB'
 }
 
-watch(() => route.query.type, () => { /* 视图随 query 切换，computed 自动响应 */ })
+watch(() => route.query.type, () => { current.value = 1 })
 onMounted(load)
 </script>
 
@@ -74,7 +79,7 @@ onMounted(load)
     </div>
 
     <div v-if="isImageMode" class="file-grid">
-      <div v-for="f in visibleFiles" :key="f.url" class="file-card">
+      <div v-for="f in pagedFiles" :key="f.url" class="file-card">
         <div class="file-thumb"><img :src="f.url" :alt="f.name"></div>
         <div class="file-name" :title="f.name">{{ f.name }}</div>
         <div class="file-url" :title="f.url">{{ f.url }}</div>
@@ -90,7 +95,7 @@ onMounted(load)
       <div class="fl-head">
         <span>文件名</span><span>大小</span><span>路径</span><span>操作</span>
       </div>
-      <div v-for="f in visibleFiles" :key="f.url" class="fl-row">
+      <div v-for="f in pagedFiles" :key="f.url" class="fl-row">
         <span :title="f.name">{{ f.name }}</span>
         <span>{{ formatSize(f.size) }}</span>
         <span :title="f.url">{{ f.url }}</span>
@@ -101,6 +106,8 @@ onMounted(load)
       </div>
       <div v-if="!visibleFiles.length" class="km-empty">暂无附件</div>
     </div>
+
+    <Pager v-if="visibleFiles.length" v-model:current="current" v-model:page-size="pageSize" :total="visibleFiles.length" :storage-key="isImageMode ? 'file-img' : 'file-att'" />
 
     <div v-if="toast" class="km-toast" :class="toast.type">{{ toast.msg }}</div>
   </div>

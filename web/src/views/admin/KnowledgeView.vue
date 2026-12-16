@@ -1,9 +1,13 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { knowledgeApi } from '../../api'
 import { scheduleToast } from '../../utils/toast'
+import Pager from '../../components/Pager.vue'
 
 const docs = ref([])
+const current = ref(1)
+const pageSize = ref(15)
+const pagedDocs = computed(() => docs.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
 const loading = ref(false)
 const uploading = ref(false)
 const toast = ref(null)
@@ -298,7 +302,7 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="d in docs" :key="d.id">
+          <tr v-for="d in pagedDocs" :key="d.id">
             <td class="kw-title">
               <span class="kw-doc-ico">▤</span>
               <div>
@@ -330,6 +334,8 @@ onMounted(load)
         </tbody>
       </table>
     </div>
+
+    <Pager v-if="docs.length" v-model:current="current" v-model:page-size="pageSize" :total="docs.length" storage-key="knowledge" />
 
     <div class="kw-test-panel">
       <div class="kw-test-head">
