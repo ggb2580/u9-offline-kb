@@ -11,8 +11,11 @@ const STORE_KEY = 'kb_ai_sessions'
 const sessions = ref([])
 const currentId = ref(null)
 const input = ref('')
-const generating = ref(false)
-const abortController = ref(null)
+const generatingIds = ref(new Set())
+const abortControllers = new Map()
+const generating = computed(() => generatingIds.value.has(currentId.value))
+function markGenerating(id) { const s = new Set(generatingIds.value); s.add(id); generatingIds.value = s }
+function unmarkGenerating(id) { const s = new Set(generatingIds.value); s.delete(id); generatingIds.value = s }
 const messageList = ref(null)
 const inputEl = ref(null)
 const fileInputEl = ref(null)
@@ -110,7 +113,6 @@ function save() {
 }
 
 function newSession() {
-  if (generating.value) return
   const s = { id: 's_' + Date.now(), title: '新会话', createdAt: Date.now(), messages: [] }
   sessions.value.push(s)
   currentId.value = s.id
@@ -121,14 +123,17 @@ function newSession() {
 
 function deleteSession(id, event) {
   event.stopPropagation()
-  if (generating.value) return
+  const ctrl = abortControllers.get(id)
+  if (ctrl) ctrl.abort()
+  abortControllers.delete(id)
+  unmarkGenerating(id)
   sessions.value = sessions.value.filter(s => s.id !== id)
   if (currentId.value === id) currentId.value = sortedSessions.value.length ? sortedSessions.value[0].id : null
   save()
 }
 
 function switchSession(id) {
-  if (generating.value || id === currentId.value) return
+  if (id === currentId.value) return
   currentId.value = id
   nextTick(scrollToBottom)
 }
@@ -352,12 +357,13 @@ async function send(preset) {
 }
 
 async function streamAnswer(session, history, queryText) {
-  generating.value = true
-  abortController.value = new AbortController()
+  const controller = new AbortController()
+  abortControllers.set(session.id, controller)
+  markGenerating(session.id)
   let answerId = null
   let answer = ''
   try {
-    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), abortController.value.signal, session.id)) {
+    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), controller.signal, session.id)) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
@@ -394,15 +400,16 @@ async function streamAnswer(session, history, queryText) {
       }
     }
   } finally {
-    generating.value = false
-    abortController.value = null
+    abortControllers.delete(session.id)
+    unmarkGenerating(session.id)
     save()
     scrollToBottom()
   }
 }
 
 function stop() {
-  if (abortController.value) abortController.value.abort()
+  const controller = abortControllers.get(currentId.value)
+  if (controller) controller.abort()
 }
 
 const copiedId = ref(null)
@@ -508,6 +515,10 @@ function escapeHtml(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
 function inlineMd(s, sources) {
   const hasSources = Array.isArray(sources) && sources.length > 0
   return escapeHtml(s)
@@ -517,7 +528,7 @@ function inlineMd(s, sources) {
       if (!hasSources) return '<sup class="ai-cite">' + n + '</sup>'
       const src = sources[Number(n) - 1]
       const title = src ? (src.fileName || src.title || '知识库资料') : '知识库资料'
-      return '<button type="button" class="ai-cite-btn" data-source-index="' + (Number(n) - 1) + '" title="查看来源：' + escapeHtml(title) + '">' + n + '</button>'
+      return '<button type="button" class="ai-cite-btn" data-source-index="' + (Number(n) - 1) + '" title="查看来源：' + escapeAttr(title) + '">' + n + '</button>'
     })
 }
 
@@ -692,7 +703,7 @@ onMounted(() => {
           <span class="ai-side-h">会话 <b>({{ sessions.length }})</b></span>
           <button class="ai-side-fold" @click="toggleSide" title="收起侧栏">‹</button>
         </div>
-        <button class="ai-new" @click="newSession" :disabled="generating"><span class="ai-new-plus">＋</span> 新建会话</button>
+        <button class="ai-new" @click="newSession"><span class="ai-new-plus">＋</span> 新建会话</button>
         <div class="ai-side-label">历史会话</div>
         <div class="ai-session-list">
           <div v-for="s in visibleSessions" :key="s.id" class="ai-session" :class="{ active: s.id === currentId }" @click="switchSession(s.id)">
