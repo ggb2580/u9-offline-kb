@@ -37,7 +37,12 @@ async function login() {
     <div class="login-glow"></div>
     <div class="login-grid"></div>
     <div class="login-topbar">
-      <div class="brandmark"><span class="brandmark-dot"></span> U9 知识库</div>
+      <div class="brandmark">
+        <span class="brandmark-logo">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9.5 7h7M9.5 11h5"/></svg>
+        </span>
+        <span class="brandmark-text">U9 知识库<small>KNOWLEDGE BASE</small></span>
+      </div>
       <a class="login-top-back" @click="router.push('/')">返回首页 <span>↗</span></a>
     </div>
 
@@ -135,18 +140,34 @@ async function login() {
 .brandmark {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: .2px;
+  gap: 11px;
   color: #1e293b;
 }
-.brandmark-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+.brandmark-logo {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  color: #fff;
   background: linear-gradient(135deg, #3b5bdb, #22b8cf);
-  box-shadow: 0 3px 10px rgba(59,91,219,.28);
+  box-shadow: 0 4px 12px rgba(59,91,219,.3);
+}
+.brandmark-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .3px;
+}
+.brandmark-text small {
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #94a3b8;
 }
 .login-top-back {
   font-size: 13px;
@@ -306,18 +327,18 @@ async function login() {
   margin-top: 8px;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(100deg, #3b5bdb, #5568e8);
+  background: linear-gradient(100deg, #3454d1 0%, #2f7fd6 100%);
   color: #fff;
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: 3px;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(59,91,219,.28);
+  box-shadow: 0 8px 20px rgba(47,110,214,.26);
   transition: transform .16s, box-shadow .16s, opacity .16s;
 }
 .login-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 14px 30px rgba(59,91,219,.38);
+  box-shadow: 0 12px 26px rgba(47,110,214,.36);
 }
 .login-btn:active:not(:disabled) { transform: translateY(0); }
 .login-btn:disabled { opacity: .6; cursor: default; }
