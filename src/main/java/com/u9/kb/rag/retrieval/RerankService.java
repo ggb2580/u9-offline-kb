@@ -143,7 +143,7 @@ public class RerankService {
         try {
             String json = objectMapper.writeValueAsString(body);
             HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create(normalizeRerankUrl(baseUrl)))
+                    .uri(URI.create(guardedRerankUrl(normalizeRerankUrl(baseUrl))))
                     .timeout(Duration.ofSeconds(60))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
@@ -187,6 +187,11 @@ public class RerankService {
         return s;
     }
 
+    private String guardedRerankUrl(String url) {
+        com.u9.kb.security.OutboundUrlGuard.validate(url, configService.get("outboundHostAllowList", ""));
+        return url;
+    }
+
     private HttpClient buildClient() {
         HttpClient.Builder b = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15));
         String proxy = firstEnv("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy");
@@ -221,8 +226,8 @@ public class RerankService {
         }
         StringBuilder sb = new StringBuilder();
         sb.append("你是检索重排模型。给定查询和若干候选片段，对每个片段与查询的相关性打分。\n");
-        sb.append("只输出一个合法 JSON 对象，格式 {\"scores\":[0.0,0.1,...]}，数组顺序与候选顺序一致，");
-        sb.append("每个分数是 0 到 1 之间的小数，不要输出任何其他文字。\n\n");
+        sb.append("只输出一个合法 JSON 对象，格式 {\"scores\":[{\"index\":0,\"score\":0.8},{\"index\":1,\"score\":0.2}]}，");
+        sb.append("index 是候选方括号里的编号，score 是 0 到 1 之间的相关性小数，不要输出任何其他文字。\n\n");
         sb.append("查询：").append(query).append("\n\n候选片段：\n");
         int limit = Math.min(pool.size(), 30);
         for (int i = 0; i < limit; i++) {
@@ -240,9 +245,21 @@ public class RerankService {
                 return null;
             }
             Map<Integer, Double> map = new HashMap<>();
-            for (int i = 0; i < scores.size() && i < pool.size(); i++) {
-                double v = scores.get(i).asDouble();
-                map.put(i, Math.max(0, Math.min(1, v)));
+            for (JsonNode item : scores) {
+                if (item.isObject()) {
+                    JsonNode idxNode = item.get("index");
+                    JsonNode scoreNode = item.get("score");
+                    if (idxNode == null || scoreNode == null || !idxNode.canConvertToInt()) continue;
+                    int idx = idxNode.asInt();
+                    if (idx < 0 || idx >= Math.min(pool.size(), 30)) continue;
+                    map.put(idx, Math.max(0, Math.min(1, scoreNode.asDouble())));
+                }
+            }
+            if (map.isEmpty()) {
+                for (int i = 0; i < scores.size() && i < Math.min(pool.size(), 30); i++) {
+                    JsonNode v = scores.get(i);
+                    if (v.isNumber()) map.put(i, Math.max(0, Math.min(1, v.asDouble())));
+                }
             }
             return map.isEmpty() ? null : map;
         } catch (Exception e) {

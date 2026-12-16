@@ -76,7 +76,6 @@ public class AguiService {
     private final com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService;
     private final com.u9.kb.rag.pipeline.ContextMergeService contextMergeService;
     private final com.u9.kb.rag.pipeline.ContextBuilder contextBuilder;
-    private final com.u9.kb.rag.pipeline.CitationExpander citationExpander;
 
     private final ExecutorService executor = new ThreadPoolExecutor(
             4, 32, 60L, java.util.concurrent.TimeUnit.SECONDS,
@@ -98,8 +97,7 @@ public class AguiService {
                        com.u9.kb.rag.retrieval.HybridRetrievalService hybridRetrievalService,
                        com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService,
                        com.u9.kb.rag.pipeline.ContextMergeService contextMergeService,
-                       com.u9.kb.rag.pipeline.ContextBuilder contextBuilder,
-                       com.u9.kb.rag.pipeline.CitationExpander citationExpander) {
+                       com.u9.kb.rag.pipeline.ContextBuilder contextBuilder) {
         this.configService = configService;
         this.objectMapper = objectMapper;
         this.retrievalService = retrievalService;
@@ -107,7 +105,6 @@ public class AguiService {
         this.queryUnderstandService = queryUnderstandService;
         this.contextMergeService = contextMergeService;
         this.contextBuilder = contextBuilder;
-        this.citationExpander = citationExpander;
     }
 
     public SseEmitter run(AguiRunRequest request) {
@@ -186,6 +183,7 @@ public class AguiService {
             throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
         System.setProperty("java.net.preferIPv4Addresses", "true");
+        com.u9.kb.rag.pipeline.CitationExpander citationExpander = new com.u9.kb.rag.pipeline.CitationExpander();
         String baseUrl = normalizeEndpoint(configService.get("aiBaseUrl", "https://open.bigmodel.cn/api/paas/v4/chat/completions"));
         String apiKey = configService.get("aiApiKey", "");
         String model = configService.get("aiModel", "glm-4-flash");
@@ -287,6 +285,7 @@ public class AguiService {
         }
         payload.put("messages", messages);
 
+        com.u9.kb.security.OutboundUrlGuard.validate(baseUrl, configService.get("outboundHostAllowList", ""));
         HttpClient client = buildHttpClient();
         HttpRequest httpRequest = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl))

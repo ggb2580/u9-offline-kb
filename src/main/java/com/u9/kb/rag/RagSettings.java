@@ -7,13 +7,22 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class RagSettings {
 
     private static RagSettings instance;
 
+    private static final String[] SNAPSHOT_KEYS = {
+            "chunk-size", "chunk-overlap", "strategy", "parent-chunk-size", "child-chunk-size",
+            "retrieval-top-k", "vector-threshold", "keyword-threshold", "rerank-top-k",
+            "rerank-threshold", "rrf-k", "rrf-vector-weight", "rrf-keyword-weight", "mmr-lambda",
+            "composite-model-weight", "composite-base-weight", "composite-source-weight"
+    };
+
     private final SecuritySettingService settingService;
+    private volatile Map<String, String> snapshot = new ConcurrentHashMap<>();
 
     @Value("${rag.chunk-size:512}")
     private int chunkSizeDefault;
@@ -57,11 +66,21 @@ public class RagSettings {
     @PostConstruct
     public void init() {
         instance = this;
+        refresh();
+    }
+
+    private void refresh() {
+        Map<String, String> fresh = new ConcurrentHashMap<>();
+        for (String key : SNAPSHOT_KEYS) {
+            String value = settingService.get("rag." + key, "");
+            fresh.put(key, value == null ? "" : value.trim());
+        }
+        snapshot = fresh;
     }
 
     private String raw(String key) {
-        String value = settingService.get("rag." + key, "");
-        return value == null ? "" : value.trim();
+        String value = snapshot.get(key);
+        return value == null ? "" : value;
     }
 
     private static RagSettings self() {
@@ -217,6 +236,7 @@ public class RagSettings {
             mapped.put("ragRerankEnabled", "true".equalsIgnoreCase(values.get("rerankEnabled")) ? "1" : "0");
         }
         settingService.upsert(mapped);
+        refresh();
     }
 
     private void put(Map<String, String> target, Map<String, String> source, String from, String to) {

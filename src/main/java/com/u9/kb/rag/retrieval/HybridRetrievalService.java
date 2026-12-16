@@ -57,7 +57,29 @@ public class HybridRetrievalService {
         return vectorDimMismatches.get();
     }
 
+    private List<KnowledgeDoc> visibleDocs(String sessionId, String principal) {
+        List<KnowledgeDoc> docs = docMapper.selectList(new LambdaQueryWrapper<KnowledgeDoc>()
+                .eq(KnowledgeDoc::getDeleted, 0)
+                .eq(KnowledgeDoc::getStatus, "READY")
+                .eq(KnowledgeDoc::getEnableStatus, "enabled")
+                .and(w -> w.isNull(KnowledgeDoc::getSessionId)
+                        .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
+        if (docs == null) return new ArrayList<>();
+        if (principal != null && !principal.isBlank()) {
+            docs.removeIf(d -> {
+                String meta = d.getCustomMetadata();
+                return meta != null && meta.contains("\"acl:deny\"") && meta.contains(principal);
+            });
+        }
+        return docs;
+    }
+
     public RetrieveResult retrieve(String query, String sessionId, RetrievalConfig cfg,
+                                   String intent, boolean enableRerank) {
+        return retrieve(query, sessionId, null, cfg, intent, enableRerank);
+    }
+
+    public RetrieveResult retrieve(String query, String sessionId, String principal, RetrievalConfig cfg,
                                    String intent, boolean enableRerank) {
         boolean needsRetrieval = com.u9.kb.rag.pipeline.QueryUnderstandService.needsRetrieval(intent);
         if (!needsRetrieval) {
@@ -67,12 +89,7 @@ public class HybridRetrievalService {
             return new RetrieveResult(new ArrayList<>(), intent, true);
         }
 
-        List<KnowledgeDoc> docs = docMapper.selectList(new LambdaQueryWrapper<KnowledgeDoc>()
-                .eq(KnowledgeDoc::getDeleted, 0)
-                .eq(KnowledgeDoc::getStatus, "READY")
-                .eq(KnowledgeDoc::getEnableStatus, "enabled")
-                .and(w -> w.isNull(KnowledgeDoc::getSessionId)
-                        .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
+        List<KnowledgeDoc> docs = visibleDocs(sessionId, principal);
         if (docs == null || docs.isEmpty()) {
             return new RetrieveResult(new ArrayList<>(), intent, true);
         }
