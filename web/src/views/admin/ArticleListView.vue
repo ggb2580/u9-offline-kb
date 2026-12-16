@@ -132,6 +132,7 @@ watch(() => route.query.status, () => {
   <div class="admin-page">
     <div class="page-head">
       <h2>{{ pageTitle }}</h2>
+      <button class="km-btn" @click="router.push('/admin/articles/import')">⇪ 文件导入</button>
       <button class="km-btn primary" @click="doNew">+ 新增文章</button>
     </div>
     <div class="toolbar">

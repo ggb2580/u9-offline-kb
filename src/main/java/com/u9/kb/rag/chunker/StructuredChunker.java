@@ -1,6 +1,7 @@
 package com.u9.kb.rag.chunker;
 
 import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -41,14 +42,14 @@ public class StructuredChunker {
 
     public List<Chunk> splitParentChild(String text, int parentSize, int childSize, String strategy) {
         SplitterConfig base = SplitterConfig.defaults();
-        base.setStrategy(strategy == null ? RagConstants.STRATEGY_AUTO : strategy);
+        base.setStrategy(strategy == null || strategy.isBlank() ? RagSettings.strategy() : strategy);
         SplitterConfig parentCfg = SplitterConfig.defaults();
-        parentCfg.setChunkSize(parentSize > 0 ? parentSize : RagConstants.DEFAULT_PARENT_CHUNK_SIZE);
+        parentCfg.setChunkSize(parentSize > 0 ? parentSize : RagSettings.parentChunkSize());
         parentCfg.setChunkOverlap(base.getChunkOverlap());
         parentCfg.setStrategy(base.getStrategy());
         parentCfg.setSeparators(base.getSeparators());
         SplitterConfig childCfg = SplitterConfig.defaults();
-        int cs = childSize > 0 ? childSize : RagConstants.DEFAULT_CHILD_CHUNK_SIZE;
+        int cs = childSize > 0 ? childSize : RagSettings.childChunkSize();
         childCfg.setChunkSize(cs);
         childCfg.setChunkOverlap(cs / 5);
         childCfg.setStrategy(base.getStrategy());

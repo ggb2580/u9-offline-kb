@@ -83,7 +83,15 @@ export const articleApi = {
   create: data => request.post('/articles', data),
   update: data => request.put('/articles', data),
   changeStatus: (id, status) => request.put(`/articles/${id}/status`, { status }),
-  delete: id => request.delete(`/articles/${id}`)
+  delete: id => request.delete(`/articles/${id}`),
+  importFile: (file, params) => {
+    const form = new FormData()
+    form.append('file', file)
+    Object.keys(params || {}).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') form.append(k, String(params[k]))
+    })
+    return request.post('/articles/import', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 })
+  }
 }
 
 export const accessApi = {
@@ -123,6 +131,11 @@ export const aiApi = {
   getConfig: () => request.get('/ai/config'),
   saveConfig: data => request.put('/ai/config', data),
   publicInfo: () => request.get('/ai/public')
+}
+
+export const ragApi = {
+  getConfig: () => request.get('/rag/config'),
+  saveConfig: data => request.put('/rag/config', data)
 }
 
 export const knowledgeApi = {

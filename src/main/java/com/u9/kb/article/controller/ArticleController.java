@@ -1,11 +1,14 @@
 package com.u9.kb.article.controller;
 
+import com.u9.kb.article.dto.ArticleImportResult;
 import com.u9.kb.article.dto.ArticleSaveRequest;
 import com.u9.kb.article.entity.Article;
+import com.u9.kb.article.service.ArticleImportService;
 import com.u9.kb.article.service.ArticleService;
 import com.u9.kb.common.PageResult;
 import com.u9.kb.common.Result;
 import jakarta.validation.Valid;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -23,9 +27,11 @@ import java.util.Map;
 public class ArticleController {
 
     private final ArticleService articleService;
+    private final ArticleImportService articleImportService;
 
-    public ArticleController(ArticleService articleService) {
+    public ArticleController(ArticleService articleService, ArticleImportService articleImportService) {
         this.articleService = articleService;
+        this.articleImportService = articleImportService;
     }
 
     @GetMapping
@@ -64,5 +70,19 @@ public class ArticleController {
     public Result<Void> delete(@PathVariable Long id) {
         articleService.deleteArticle(id);
         return Result.ok();
+    }
+
+    @PostMapping("/import")
+    public Result<ArticleImportResult> importFile(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String channelKey,
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false, defaultValue = "DRAFT") String status,
+            @RequestParam(required = false, defaultValue = "true") boolean toKnowledge,
+            @RequestParam(required = false, defaultValue = "false") boolean createCategory,
+            @RequestParam(required = false) String categoryName) {
+        return Result.ok(articleImportService.importFile(file, categoryId, channelKey, title,
+                status, toKnowledge, createCategory, categoryName));
     }
 }

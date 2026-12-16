@@ -20,6 +20,7 @@ const menus = [
   { name: '内容管理', children: [
     { name: '文章列表', path: '/admin/articles' },
     { name: '新增文章', path: '/admin/articles/new' },
+    { name: '文件导入', path: '/admin/articles/import' },
     { name: '待审核', path: '/admin/articles', query: { status: 'PENDING' } }
   ] },
   { name: '栏目管理', children: [{ name: '栏目维护', path: '/admin/categories' }] },
@@ -34,6 +35,7 @@ const menus = [
     { name: '知识文档', path: '/admin/knowledge' },
     { name: '反馈审核', path: '/admin/feedback' },
     { name: 'AI配置', path: '/admin/ai' },
+    { name: 'RAG配置', path: '/admin/rag' },
     { name: '组件设计', path: '/ui-design.html', external: true },
     { name: '操作日志', path: '/admin/logs' }
   ] }
@@ -48,6 +50,7 @@ const currentTop = computed(() => {
 
 const currentPage = computed(() => {
   if (route.path === '/admin/articles/new') return '内容管理 / 新增文章'
+  if (route.path === '/admin/articles/import') return '内容管理 / 文件导入'
   if (/^\/admin\/articles\/\d+\/edit$/.test(route.path)) return '内容管理 / 编辑文章'
   if (route.path === '/admin/files') {
     return route.query.type === 'attachment' ? '资源管理 / 附件管理' : '资源管理 / 图片管理'
@@ -56,6 +59,7 @@ const currentPage = computed(() => {
   if (route.path === '/admin/knowledge') return '系统管理 / 知识文档'
   if (route.path === '/admin/feedback') return '系统管理 / 反馈审核'
   if (route.path === '/admin/ai') return '系统管理 / AI配置'
+  if (route.path === '/admin/rag') return '系统管理 / RAG配置'
   for (const g of menus) {
     for (const item of g.children) {
       if (isActive(item)) return `${g.name} / ${item.name}`

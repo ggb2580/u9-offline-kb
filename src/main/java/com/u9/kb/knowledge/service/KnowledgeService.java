@@ -10,6 +10,7 @@ import com.u9.kb.knowledge.mapper.KnowledgeChunkMapper;
 import com.u9.kb.knowledge.mapper.KnowledgeDocMapper;
 import com.u9.kb.knowledge.mapper.KnowledgeFaqMapper;
 import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 import com.u9.kb.rag.status.DocumentPipelineService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -98,12 +99,12 @@ public class KnowledgeService {
         KnowledgeBase kb = kbId == null ? null : kbMapper.selectById(kbId);
         if (kb == null) {
             kb = new KnowledgeBase();
-            kb.setChunkSize(RagConstants.DEFAULT_CHUNK_SIZE);
-            kb.setChunkOverlap(RagConstants.DEFAULT_CHUNK_OVERLAP);
-            kb.setStrategy(RagConstants.STRATEGY_AUTO);
+            kb.setChunkSize(RagSettings.chunkSize());
+            kb.setChunkOverlap(RagSettings.chunkOverlap());
+            kb.setStrategy(RagSettings.strategy());
             kb.setEnableParentChild(false);
-            kb.setParentChunkSize(RagConstants.DEFAULT_PARENT_CHUNK_SIZE);
-            kb.setChildChunkSize(RagConstants.DEFAULT_CHILD_CHUNK_SIZE);
+            kb.setParentChunkSize(RagSettings.parentChunkSize());
+            kb.setChildChunkSize(RagSettings.childChunkSize());
         }
         return kb;
     }

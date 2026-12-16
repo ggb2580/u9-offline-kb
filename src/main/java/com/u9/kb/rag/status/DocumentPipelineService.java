@@ -9,6 +9,7 @@ import com.u9.kb.knowledge.service.EmbeddingService;
 import com.u9.kb.knowledge.service.KnowledgeEnrichService;
 import com.u9.kb.knowledge.service.KnowledgeIndexService;
 import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 import com.u9.kb.rag.chunker.Chunk;
 import com.u9.kb.rag.chunker.SplitterConfig;
 import com.u9.kb.rag.chunker.StructuredChunker;
@@ -138,9 +139,9 @@ public class DocumentPipelineService {
             return chunker.splitParentChild(text, parentSize, childSize, strategy);
         }
         SplitterConfig cfg = SplitterConfig.defaults();
-        cfg.setChunkSize(kbChunkSize > 0 ? kbChunkSize : RagConstants.DEFAULT_CHUNK_SIZE);
-        cfg.setChunkOverlap(kbOverlap >= 0 ? kbOverlap : RagConstants.DEFAULT_CHUNK_OVERLAP);
-        cfg.setStrategy(strategy == null ? RagConstants.STRATEGY_AUTO : strategy);
+        cfg.setChunkSize(kbChunkSize > 0 ? kbChunkSize : RagSettings.chunkSize());
+        cfg.setChunkOverlap(kbOverlap >= 0 ? kbOverlap : RagSettings.chunkOverlap());
+        cfg.setStrategy(strategy == null || strategy.isBlank() ? RagSettings.strategy() : strategy);
         String lang = Tokens.detectLanguage(text.length() > 4096 ? text.substring(0, 4096) : text);
         cfg.setLanguages(List.of(lang));
         return StructuredChunker.split(text, cfg);
@@ -254,9 +255,9 @@ public class DocumentPipelineService {
         if (doc == null) {
             return;
         }
-        submit(docId, text, RagConstants.DEFAULT_CHUNK_SIZE, RagConstants.DEFAULT_CHUNK_OVERLAP,
-                RagConstants.STRATEGY_AUTO, false, RagConstants.DEFAULT_PARENT_CHUNK_SIZE,
-                RagConstants.DEFAULT_CHILD_CHUNK_SIZE);
+        submit(docId, text, RagSettings.chunkSize(), RagSettings.chunkOverlap(),
+                RagSettings.strategy(), false, RagSettings.parentChunkSize(),
+                RagSettings.childChunkSize());
     }
 
     public void reembed(Long docId) {

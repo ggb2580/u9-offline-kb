@@ -14,6 +14,8 @@ import SecurityView from '../views/admin/SecurityView.vue'
 import LogView from '../views/admin/LogView.vue'
 import AiSettingsView from '../views/admin/AiSettingsView.vue'
 import KnowledgeView from '../views/admin/KnowledgeView.vue'
+import ArticleImportView from '../views/admin/ArticleImportView.vue'
+import RagSettingsView from '../views/admin/RagSettingsView.vue'
 import FeedbackView from '../views/admin/FeedbackView.vue'
 
 const routes = [
@@ -28,6 +30,7 @@ const routes = [
       { path: '', redirect: '/admin/articles' },
       { path: 'articles', name: 'admin-articles', component: ArticleListView },
       { path: 'articles/new', name: 'admin-article-new', component: ArticleEditView },
+      { path: 'articles/import', name: 'admin-article-import', component: ArticleImportView },
       { path: 'articles/:id/edit', name: 'admin-article-edit', component: ArticleEditView },
       { path: 'categories', name: 'admin-categories', component: CategoryView },
       { path: 'grants', name: 'admin-grants', component: GrantView },
@@ -35,6 +38,7 @@ const routes = [
       { path: 'files', name: 'admin-files', component: FileView },
       { path: 'security', name: 'admin-security', component: SecurityView },
       { path: 'ai', name: 'admin-ai', component: AiSettingsView },
+      { path: 'rag', name: 'admin-rag', component: RagSettingsView },
       { path: 'knowledge', name: 'admin-knowledge', component: KnowledgeView },
       { path: 'feedback', name: 'admin-feedback', component: FeedbackView },
       { path: 'logs', name: 'admin-logs', component: LogView }

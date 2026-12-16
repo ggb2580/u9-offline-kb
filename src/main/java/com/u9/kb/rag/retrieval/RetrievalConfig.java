@@ -1,6 +1,7 @@
 package com.u9.kb.rag.retrieval;
 
 import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 
 public class RetrievalConfig {
     private Integer embeddingTopK;
@@ -13,40 +14,40 @@ public class RetrievalConfig {
     private Double rrfKeywordWeight;
 
     public int effectiveEmbeddingTopK() {
-        return embeddingTopK == null || embeddingTopK <= 0 ? RagConstants.DEFAULT_RETRIEVAL_TOP_K : embeddingTopK;
+        return embeddingTopK == null || embeddingTopK <= 0 ? RagSettings.retrievalTopK() : embeddingTopK;
     }
 
     public double effectiveVectorThreshold() {
-        return vectorThreshold == null || vectorThreshold <= 0 ? RagConstants.VECTOR_THRESHOLD : vectorThreshold;
+        return vectorThreshold == null || vectorThreshold <= 0 ? RagSettings.vectorThreshold() : vectorThreshold;
     }
 
     public double effectiveKeywordThreshold() {
-        return keywordThreshold == null || keywordThreshold <= 0 ? RagConstants.KEYWORD_THRESHOLD : keywordThreshold;
+        return keywordThreshold == null || keywordThreshold <= 0 ? RagSettings.keywordThreshold() : keywordThreshold;
     }
 
     public int effectiveRerankTopK() {
-        return rerankTopK == null || rerankTopK <= 0 ? RagConstants.RERANK_TOP_K : rerankTopK;
+        return rerankTopK == null || rerankTopK <= 0 ? RagSettings.rerankTopK() : rerankTopK;
     }
 
     public double effectiveRerankThreshold() {
-        return rerankThreshold == null ? RagConstants.RERANK_THRESHOLD : rerankThreshold;
+        return rerankThreshold == null ? RagSettings.rerankThreshold() : rerankThreshold;
     }
 
     public int effectiveRRFK() {
-        return rrfK == null || rrfK <= 0 ? RagConstants.RRF_K : rrfK;
+        return rrfK == null || rrfK <= 0 ? RagSettings.rrfK() : rrfK;
     }
 
     public double[] effectiveRRFWeights() {
         double v = rrfVectorWeight == null ? 0 : rrfVectorWeight;
         double k = rrfKeywordWeight == null ? 0 : rrfKeywordWeight;
         if (v == 0 && k == 0) {
-            return new double[]{RagConstants.RRF_VECTOR_WEIGHT, RagConstants.RRF_KEYWORD_WEIGHT};
+            return new double[]{RagSettings.rrfVectorWeight(), RagSettings.rrfKeywordWeight()};
         }
         if (v <= 0) {
-            v = RagConstants.RRF_VECTOR_WEIGHT;
+            v = RagSettings.rrfVectorWeight();
         }
         if (k <= 0) {
-            k = RagConstants.RRF_KEYWORD_WEIGHT;
+            k = RagSettings.rrfKeywordWeight();
         }
         return new double[]{v, k};
     }

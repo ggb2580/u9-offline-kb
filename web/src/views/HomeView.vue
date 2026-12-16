@@ -276,6 +276,10 @@ onMounted(async () => {
     }
     await loadTree()
     await loadArticles()
+    if (q.article) {
+      const aid = Number(q.article)
+      if (aid && articles.value.some(a => a.id === aid)) openArticle(aid)
+    }
   } finally {
     booting.value = false
   }

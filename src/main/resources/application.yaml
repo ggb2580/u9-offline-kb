@@ -42,6 +42,25 @@ upload:
 auth:
   token-ttl-hours: 12
 
+rag:
+  chunk-size: 512
+  chunk-overlap: 80
+  strategy: auto
+  parent-chunk-size: 4096
+  child-chunk-size: 384
+  retrieval-top-k: 50
+  vector-threshold: 0.15
+  keyword-threshold: 0.3
+  rerank-top-k: 10
+  rerank-threshold: 0.2
+  rrf-k: 60
+  rrf-vector-weight: 0.7
+  rrf-keyword-weight: 0.3
+  mmr-lambda: 0.7
+  composite-model-weight: 0.6
+  composite-base-weight: 0.3
+  composite-source-weight: 0.1
+
 server:
   port: 18080
   servlet:

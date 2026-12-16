@@ -1,6 +1,6 @@
 package com.u9.kb.rag.retrieval;
 
-import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +15,7 @@ public final class MmrSelector {
     }
 
     public static List<ScoredChunk> selectMMR(List<ScoredChunk> results, int k) {
-        return selectMMR(results, k, RagConstants.MMR_LAMBDA);
+        return selectMMR(results, k, RagSettings.mmrLambda());
     }
 
     public static List<ScoredChunk> selectMMR(List<ScoredChunk> results, int k, double lambda) {

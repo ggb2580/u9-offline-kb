@@ -3,6 +3,7 @@ package com.u9.kb.rag.retrieval;
 import com.u9.kb.ai.service.AiConfigService;
 import com.u9.kb.knowledge.service.LlmClient;
 import com.u9.kb.rag.RagConstants;
+import com.u9.kb.rag.RagSettings;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -98,9 +99,9 @@ public class RerankService {
         if ("web_search".equalsIgnoreCase(c.getSourceType())) {
             sourceWeight = RagConstants.WEB_SOURCE_WEIGHT;
         }
-        double composite = RagConstants.COMPOSITE_MODEL_WEIGHT * modelScore
-                + RagConstants.COMPOSITE_BASE_WEIGHT * baseScore
-                + RagConstants.COMPOSITE_SOURCE_WEIGHT * sourceWeight;
+        double composite = RagSettings.compositeModelWeight() * modelScore
+                + RagSettings.compositeBaseWeight() * baseScore
+                + RagSettings.compositeSourceWeight() * sourceWeight;
         return Math.max(0, Math.min(1, composite));
     }
 

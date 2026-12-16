@@ -87,6 +87,29 @@ public class SecuritySettingService {
         }
     }
 
+    public void upsert(Map<String, String> values) {
+        if (values == null || values.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            if (entry.getKey() == null) continue;
+            SecuritySetting item = mapper.selectOne(new LambdaQueryWrapper<SecuritySetting>()
+                    .eq(SecuritySetting::getSettingKey, entry.getKey()).last("limit 1"));
+            String value = entry.getValue() == null ? "" : entry.getValue();
+            if (item == null) {
+                item = new SecuritySetting();
+                item.setSettingKey(entry.getKey());
+                item.setSettingValue(value);
+                item.setRemark("RAG 配置项");
+                mapper.insert(item);
+            } else {
+                item.setSettingValue(value);
+                mapper.updateById(item);
+            }
+        }
+        reload();
+    }
+
     public Map<String, String> publicMap() {
         Map<String, String> result = new LinkedHashMap<>();
         result.put("ipAllow", get("ipAllow", ""));
