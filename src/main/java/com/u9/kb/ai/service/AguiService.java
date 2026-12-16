@@ -22,10 +22,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import jakarta.annotation.PreDestroy;
 
 @Service
@@ -76,16 +79,62 @@ public class AguiService {
     private final com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService;
     private final com.u9.kb.rag.pipeline.ContextMergeService contextMergeService;
     private final com.u9.kb.rag.pipeline.ContextBuilder contextBuilder;
+    private final com.u9.kb.ai.service.UsageService usageService;
+
+    private final Map<AtomicBoolean, UsageCell> usageByRun = new ConcurrentHashMap<>();
 
     private final ExecutorService executor = new ThreadPoolExecutor(
-            4, 32, 60L, java.util.concurrent.TimeUnit.SECONDS,
-            new java.util.concurrent.SynchronousQueue<>(),
+            8, 64, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(128),
             r -> {
                 Thread t = new Thread(r, "agui-run");
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.CallerRunsPolicy());
+            new ThreadPoolExecutor.AbortPolicy());
+
+    private final Map<AtomicBoolean, RunHandle> handles = new ConcurrentHashMap<>();
+
+    private static final class UsageCell {
+        volatile int prompt;
+        volatile int completion;
+        volatile String model;
+        volatile String sessionId;
+    }
+
+    private static final class RunHandle {
+        private final AtomicReference<CompletableFuture<HttpResponse<InputStream>>> future = new AtomicReference<>();
+        private final AtomicReference<InputStream> stream = new AtomicReference<>();
+        private volatile boolean cancelled = false;
+
+        void bindFuture(CompletableFuture<HttpResponse<InputStream>> f) {
+            this.future.set(f);
+            if (cancelled) f.cancel(true);
+        }
+
+        void bindStream(InputStream in) {
+            this.stream.set(in);
+            if (cancelled) closeQuietly(in);
+        }
+
+        void cancel() {
+            cancelled = true;
+            CompletableFuture<HttpResponse<InputStream>> f = future.get();
+            if (f != null) f.cancel(true);
+            closeQuietly(stream.get());
+        }
+
+        private static void closeQuietly(InputStream in) {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignore) { }
+            }
+        }
+    }
+
+    private void cancelUpstream(AtomicBoolean cancelled) {
+        RunHandle h = handles.remove(cancelled);
+        if (h != null) h.cancel();
+    }
 
     @PreDestroy
     public void shutdown() {
@@ -97,8 +146,10 @@ public class AguiService {
                        com.u9.kb.rag.retrieval.HybridRetrievalService hybridRetrievalService,
                        com.u9.kb.rag.pipeline.QueryUnderstandService queryUnderstandService,
                        com.u9.kb.rag.pipeline.ContextMergeService contextMergeService,
-                       com.u9.kb.rag.pipeline.ContextBuilder contextBuilder) {
+                       com.u9.kb.rag.pipeline.ContextBuilder contextBuilder,
+                       com.u9.kb.ai.service.UsageService usageService) {
         this.configService = configService;
+        this.usageService = usageService;
         this.objectMapper = objectMapper;
         this.retrievalService = retrievalService;
         this.hybridRetrievalService = hybridRetrievalService;
@@ -111,9 +162,32 @@ public class AguiService {
         long timeoutMs = configService.getInt("aguiTimeoutSeconds", 300) * 1000L;
         SseEmitter emitter = new SseEmitter(timeoutMs);
         AtomicBoolean cancelled = new AtomicBoolean(false);
-        emitter.onCompletion(() -> cancelled.set(true));
-        emitter.onTimeout(() -> cancelled.set(true));
-        executor.execute(() -> doRun(request, emitter, cancelled));
+        handles.put(cancelled, new RunHandle());
+        usageByRun.put(cancelled, new UsageCell());
+        java.lang.Runnable abort = () -> {
+            cancelled.set(true);
+            cancelUpstream(cancelled);
+        };
+        emitter.onCompletion(abort);
+        emitter.onTimeout(abort);
+        emitter.onError(t -> abort.run());
+        try {
+            executor.execute(() -> {
+                try {
+                    doRun(request, emitter, cancelled);
+                } finally {
+                    cancelUpstream(cancelled);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException re) {
+            handles.remove(cancelled);
+            usageByRun.remove(cancelled);
+            try {
+                emitter.send(SseEmitter.event().data(event("RUN_ERROR", "message", "服务繁忙，请稍后再试")));
+                emitter.complete();
+            } catch (Exception ignore) {
+            }
+        }
         return emitter;
     }
 
@@ -127,11 +201,19 @@ public class AguiService {
             complete(emitter, cancelled);
             return;
         }
+        int dailyLimit = configService.getInt("dailyTokenLimit", 0);
+        if (dailyLimit > 0 && usageService.todayTokens() >= dailyLimit) {
+            send(emitter, event("RUN_ERROR", "message", "今日 AI 用量已达上限（" + dailyLimit + " token），请稍后再试或联系管理员"), cancelled);
+            complete(emitter, cancelled);
+            return;
+        }
 
         send(emitter, event("TEXT_MESSAGE_START", "messageId", messageId, "role", "assistant"), cancelled);
 
         long startMs = System.currentTimeMillis();
         java.util.List<com.u9.kb.rag.retrieval.ScoredChunk> sources = java.util.List.of();
+        boolean success = false;
+        String errorMsg = null;
         try {
             if (configService.online()) {
                 sources = streamOnline(request, emitter, cancelled, messageId);
@@ -142,12 +224,29 @@ public class AguiService {
             long elapsedMs = System.currentTimeMillis() - startMs;
             send(emitter, timingEvent(elapsedMs, sources.size()), cancelled);
             send(emitter, event("RUN_FINISHED", "result", "success"), cancelled);
+            success = true;
         } catch (Exception e) {
+            errorMsg = safeMessage(e);
             if (!cancelled.get()) {
                 send(emitter, event("RUN_ERROR", "message", friendlyError(e)), cancelled);
             }
         } finally {
             complete(emitter, cancelled);
+            recordUsage(cancelled, messageId, request, System.currentTimeMillis() - startMs, success, errorMsg);
+        }
+    }
+
+    private void recordUsage(AtomicBoolean cancelled, String requestId, AguiRunRequest request,
+                             long elapsedMs, boolean success, String error) {
+        UsageCell cell = usageByRun.remove(cancelled);
+        String sessionId = request == null ? null : request.getSessionId();
+        if (cell != null) {
+            if (cell.sessionId != null && !cell.sessionId.isBlank()) sessionId = cell.sessionId;
+            usageService.record(requestId, sessionId, "CHAT", cell.model,
+                    cell.prompt, cell.completion, elapsedMs, success, error);
+        } else {
+            usageService.record(requestId, sessionId, "CHAT", configService.get("aiModel", ""),
+                    0, 0, elapsedMs, success, error);
         }
     }
 
@@ -251,9 +350,15 @@ public class AguiService {
         double temperature = configService.getDouble("aiTemperature", 0.7);
         int maxTokens = configService.getInt("aiMaxTokens", 1024);
 
+        UsageCell usageCell = usageByRun.get(cancelled);
+        if (usageCell != null) {
+            usageCell.model = model;
+            usageCell.sessionId = sessionId;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
         payload.put("stream", true);
+        payload.put("stream_options", Map.of("include_usage", true));
         payload.put("temperature", temperature);
         payload.put("max_tokens", maxTokens);
         List<Map<String, String>> messages = new ArrayList<>();
@@ -295,7 +400,21 @@ public class AguiService {
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                 .build();
 
-        HttpResponse<InputStream> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
+        RunHandle handle = handles.get(cancelled);
+        CompletableFuture<HttpResponse<InputStream>> future =
+                client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
+        if (handle != null) handle.bindFuture(future);
+        HttpResponse<InputStream> response;
+        try {
+            response = future.get();
+        } catch (java.util.concurrent.CancellationException ce) {
+            return merged;
+        }
+        if (handle != null) handle.bindStream(response.body());
+        if (cancelled.get()) {
+            if (handle != null) handle.cancel();
+            return merged;
+        }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String detail = readAll(response.body());
             send(emitter, event("RUN_ERROR", "message", "模型接口返回 " + response.statusCode() + "：" + abbreviate(detail, 200)), cancelled);
@@ -318,6 +437,14 @@ public class AguiService {
                 }
                 try {
                     JsonNode node = objectMapper.readTree(data);
+                    JsonNode usageNode = node.get("usage");
+                    if (usageNode != null && !usageNode.isNull()) {
+                        UsageCell cell = usageByRun.get(cancelled);
+                        if (cell != null) {
+                            cell.prompt = usageNode.path("prompt_tokens").asInt(0);
+                            cell.completion = usageNode.path("completion_tokens").asInt(0);
+                        }
+                    }
                     JsonNode choices = node.get("choices");
                     if (choices == null || !choices.isArray() || choices.isEmpty()) {
                         continue;

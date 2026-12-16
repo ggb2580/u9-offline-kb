@@ -33,6 +33,15 @@ public class AiConfigService {
         result.put("rerankModel", settingService.get("rerankModel", "BAAI/bge-reranker-v2-m3"));
         result.put("rerankBaseUrl", settingService.get("rerankBaseUrl", "https://api.siliconflow.cn/v1/rerank"));
         result.put("rerankApiKey", settingService.get("rerankApiKey", ""));
+        result.put("aguiTimeoutSeconds", settingService.get("aguiTimeoutSeconds", "300"));
+        result.put("aiRetry", settingService.get("aiRetry", "1"));
+        result.put("dailyTokenLimit", settingService.get("dailyTokenLimit", "0"));
+        result.put("monthlyBudget", settingService.get("monthlyBudget", "0"));
+        result.put("budgetAlertPercent", settingService.get("budgetAlertPercent", "80"));
+        result.put("sessionKeepCount", settingService.get("sessionKeepCount", "0"));
+        result.put("fallbackModels", settingService.get("fallbackModels", ""));
+        result.put("auditEnabled", settingService.get("auditEnabled", "0"));
+        result.put("maskEnabled", settingService.get("maskEnabled", "0"));
         return result;
     }
 
@@ -69,6 +78,15 @@ public class AiConfigService {
         putIfPresent(mapped, values, "rerankModel", "rerankModel");
         putIfPresent(mapped, values, "rerankBaseUrl", "rerankBaseUrl");
         putIfPresent(mapped, values, "rerankApiKey", "rerankApiKey");
+        putIfPresent(mapped, values, "aguiTimeoutSeconds", "aguiTimeoutSeconds");
+        putIfPresent(mapped, values, "aiRetry", "aiRetry");
+        putIfPresent(mapped, values, "dailyTokenLimit", "dailyTokenLimit");
+        putIfPresent(mapped, values, "monthlyBudget", "monthlyBudget");
+        putIfPresent(mapped, values, "budgetAlertPercent", "budgetAlertPercent");
+        putIfPresent(mapped, values, "sessionKeepCount", "sessionKeepCount");
+        putIfPresent(mapped, values, "fallbackModels", "fallbackModels");
+        putIfPresent(mapped, values, "auditEnabled", "auditEnabled");
+        putIfPresent(mapped, values, "maskEnabled", "maskEnabled");
         settingService.update(mapped);
     }
 

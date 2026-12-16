@@ -280,3 +280,25 @@ CREATE TABLE IF NOT EXISTS kb_processing_span (
 );
 CREATE INDEX idx_kb_span_doc ON kb_processing_span(doc_id, attempt);
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'ragRerankEnabled', '1', '是否启用检索重排序 1启用 0关闭' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'ragRerankEnabled');
+
+CREATE TABLE IF NOT EXISTS kb_ai_usage (
+    id                BIGINT        PRIMARY KEY AUTO_INCREMENT,
+    request_id        VARCHAR(64),
+    session_id        VARCHAR(64),
+    source            VARCHAR(24)   NOT NULL,
+    model             VARCHAR(128),
+    prompt_tokens     INT           DEFAULT 0,
+    completion_tokens INT           DEFAULT 0,
+    total_tokens      INT           DEFAULT 0,
+    elapsed_ms        BIGINT        DEFAULT 0,
+    success           BOOLEAN       DEFAULT TRUE,
+    cost              DECIMAL(18,6) DEFAULT 0,
+    error             VARCHAR(512),
+    created_at        DATETIME      DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_kb_usage_created ON kb_ai_usage(created_at);
+CREATE INDEX idx_kb_usage_source ON kb_ai_usage(source, created_at);
+CREATE INDEX idx_kb_usage_session ON kb_ai_usage(session_id);
+
+ALTER TABLE kb_user ADD COLUMN tenant_id VARCHAR(64) NULL;
+ALTER TABLE kb_knowledge_doc ADD COLUMN tenant_id VARCHAR(64) NULL;
