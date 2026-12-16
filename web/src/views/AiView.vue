@@ -2,7 +2,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
-import { feedbackApi, chatFileApi } from '../api'
+import { feedbackApi, chatFileApi, fetchPreviewBlob, revokePreviewBlob } from '../api'
 import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
@@ -221,39 +221,90 @@ async function uploadAttachments(list, sessionId) {
 }
 
 function previewUrl(docId) {
-  return `/api/files/preview/doc/${docId}`
+  return `/files/preview/doc/${docId}`
 }
 
 function previewTextUrl(docId) {
-  return `/api/files/preview/doc/${docId}/text`
+  return `/files/preview/doc/${docId}/text`
 }
 
 function renderUrl(docId) {
-  return `/api/files/preview/doc/${docId}/render`
+  return `/files/preview/doc/${docId}/render`
+}
+
+function previewParams(p) {
+  const params = {}
+  if (p && p.sessionId) params.sessionId = p.sessionId
+  return params
 }
 
 async function loadPreviewText(p) {
   if (!p || !p.docId || isPdfType(p.fileType) || isImageType(p.fileType)) return
   p.loading = true
   try {
-    const res = await fetch(previewTextUrl(p.docId))
+    const url = await fetchPreviewBlob(previewTextUrl(p.docId), previewParams(p))
+    const res = await fetch(url)
     p.text = await res.text()
+    revokePreviewBlob(url)
   } catch (e) {
-    p.text = p.excerpt || '无法加载文件内容'
+    p.text = p.excerpt || '无法加载文件内容，请登录后重试'
   } finally {
     p.loading = false
   }
 }
 
+async function loadPreviewBlob(p, kind) {
+  if (!p || !p.docId) return
+  p[kind + 'Loading'] = true
+  try {
+    const path = kind === 'render' ? renderUrl(p.docId) : previewUrl(p.docId)
+    const params = previewParams(p)
+    if (kind === 'raw' && p.download) params.download = 'true'
+    p[kind + 'Blob'] = await fetchPreviewBlob(path, params)
+  } catch (e) {
+    p[kind + 'Blob'] = ''
+    p.previewError = '无法加载预览，请确认已登录'
+  } finally {
+    p[kind + 'Loading'] = false
+  }
+}
+
+function releasePreview(p) {
+  if (!p) return
+  revokePreviewBlob(p.renderBlob)
+  revokePreviewBlob(p.rawBlob)
+  revokePreviewBlob(p.downloadBlob)
+}
+
+function closeSourcePreview() {
+  releasePreview(sourcePreview.value)
+  sourcePreview.value = null
+}
+
+function closeFilePreview() {
+  releasePreview(filePreview.value)
+  filePreview.value = null
+}
+
 function previewFile(f) {
   if (!f || !f.docId) return
-  filePreview.value = { docId: f.docId, name: f.name, title: f.name, fileType: (f.name.split('.').pop() || '').toLowerCase(), text: '', loading: false }
-  loadPreviewText(filePreview.value)
+  releasePreview(filePreview.value)
+  filePreview.value = { docId: f.docId, name: f.name, title: f.name, fileType: (f.name.split('.').pop() || '').toLowerCase(),
+    sessionId: currentId.value, text: '', loading: false, previewError: '', renderBlob: '', rawBlob: '', downloadBlob: '' }
+  if (isPdfType(filePreview.value.fileType) || isImageType(filePreview.value.fileType)) {
+    loadPreviewBlob(filePreview.value, 'raw')
+  } else {
+    loadPreviewText(filePreview.value)
+  }
 }
 
 function openSource(src) {
   if (!src || !src.docId) return
-  sourcePreview.value = { ...src, fileType: src.fileType || (src.fileName || '').split('.').pop() || '', text: '', loading: false }
+  releasePreview(sourcePreview.value)
+  sourcePreview.value = { ...src, fileType: src.fileType || (src.fileName || '').split('.').pop() || '',
+    sessionId: src.sessionId || '', text: '', loading: false, previewError: '', renderBlob: '', rawBlob: '', downloadBlob: '' }
+  loadPreviewBlob(sourcePreview.value, 'render')
+  loadPreviewBlob(sourcePreview.value, 'raw')
 }
 
 function isImageType(t) {
@@ -806,7 +857,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div v-if="sourcePreview" class="pv-mask" @click.self="sourcePreview = null">
+    <div v-if="sourcePreview" class="pv-mask" @click.self="closeSourcePreview">
       <div class="pv-dialog">
         <div class="pv-head">
           <div class="pv-head-icon" :class="'pv-ico-' + fileKind(sourcePreview.fileName || sourcePreview.title).cls">
@@ -816,20 +867,23 @@ onMounted(() => {
             <h3>{{ sourcePreview.fileName || sourcePreview.title }}</h3>
             <p>知识库文档 · {{ sourcePreview.title }}</p>
           </div>
-          <button class="pv-close" title="关闭" @click="sourcePreview = null">×</button>
+          <button class="pv-close" title="关闭" @click="closeSourcePreview">×</button>
         </div>
         <div class="pv-toolbar">
           <span class="pv-toolbar-label">带图原文</span>
-          <a class="pv-toolbar-btn" :href="previewUrl(sourcePreview.docId)" target="_blank">新窗口打开</a>
-          <a class="pv-toolbar-btn" :href="previewUrl(sourcePreview.docId) + '?download=true'" target="_blank">下载原文件</a>
+          <a class="pv-toolbar-btn" :href="sourcePreview.rawBlob" :download="sourcePreview.fileName || sourcePreview.title || 'file'" v-if="sourcePreview.rawBlob">下载原文件</a>
+          <span class="pv-toolbar-hint" v-else-if="sourcePreview.previewError">{{ sourcePreview.previewError }}</span>
+          <span class="pv-toolbar-hint" v-else>预览加载中…</span>
         </div>
         <div class="pv-body">
-          <iframe :src="renderUrl(sourcePreview.docId)" class="pv-frame" title="文档预览"></iframe>
+          <div v-if="sourcePreview.previewError" class="pv-text-wrap"><pre class="pv-text">{{ sourcePreview.previewError }}</pre></div>
+          <iframe v-else-if="sourcePreview.renderBlob" :src="sourcePreview.renderBlob" class="pv-frame" title="文档预览" sandbox="allow-same-origin"></iframe>
+          <div v-else class="pv-loading">正在加载文档预览…</div>
         </div>
       </div>
     </div>
 
-    <div v-if="filePreview" class="pv-mask" @click.self="filePreview = null">
+    <div v-if="filePreview" class="pv-mask" @click.self="closeFilePreview">
       <div class="pv-dialog">
         <div class="pv-head">
           <div class="pv-head-icon" :class="'pv-ico-' + fileKind(filePreview.name).cls">
@@ -839,15 +893,16 @@ onMounted(() => {
             <h3>{{ filePreview.name }}</h3>
             <p>会话文件 · 本次对话临时文件</p>
           </div>
-          <button class="pv-close" title="关闭" @click="filePreview = null">×</button>
+          <button class="pv-close" title="关闭" @click="closeFilePreview">×</button>
         </div>
         <div class="pv-toolbar">
           <span class="pv-toolbar-label">文档内容</span>
-          <a class="pv-toolbar-btn" :href="previewUrl(filePreview.docId) + '?download=true'" target="_blank">下载原文件</a>
+          <a class="pv-toolbar-btn" :href="filePreview.rawBlob" :download="filePreview.name || 'file'" v-if="filePreview.rawBlob">下载原文件</a>
         </div>
         <div class="pv-body">
-          <iframe v-if="isPdfType(filePreview.fileType) || isImageType(filePreview.fileType)"
-                  :src="previewUrl(filePreview.docId)" class="pv-frame" title="文件预览"></iframe>
+          <div v-if="filePreview.previewError" class="pv-text-wrap"><pre class="pv-text">{{ filePreview.previewError }}</pre></div>
+          <iframe v-else-if="isPdfType(filePreview.fileType) || isImageType(filePreview.fileType)"
+                  v-show="filePreview.rawBlob" :src="filePreview.rawBlob" class="pv-frame" title="文件预览"></iframe>
           <div v-else class="pv-text-wrap">
             <div v-if="filePreview.loading" class="pv-loading">正在加载文件内容…</div>
             <pre v-else class="pv-text">{{ filePreview.text || '（此文件暂无可预览的文本内容）' }}</pre>

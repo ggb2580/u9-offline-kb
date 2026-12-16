@@ -181,4 +181,25 @@ export const feedbackApi = {
   approveFaq: id => request.post(`/feedback/${id}/approve-faq`, {})
 }
 
+export async function fetchPreviewBlob(path, params = {}) {
+  const res = await request.get(path, { responseType: 'blob', params })
+  if (res && res.type && res.type.indexOf('application/json') >= 0) {
+    const msg = await new Blob([res]).text()
+    let code = 401
+    try { code = JSON.parse(msg).code || 401 } catch (e) { /* keep 401 */ }
+    if (code === 401) {
+      clearToken()
+      if (window.location.pathname !== '/login') window.location.href = '/login'
+    }
+    throw new Error(String(code))
+  }
+  return URL.createObjectURL(new Blob([res]))
+}
+
+export function revokePreviewBlob(url) {
+  if (url && typeof url === 'string' && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url)
+  }
+}
+
 export default request
