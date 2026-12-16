@@ -39,6 +39,7 @@ const quickQuestions = [
 const current = computed(() => sessions.value.find(s => s.id === currentId.value) || null)
 const messages = computed(() => current.value ? current.value.messages : [])
 const hasMessages = computed(() => messages.value.length > 0)
+const userQuestions = computed(() => messages.value.filter(m => m.role === 'user'))
 
 const sessionTime = (s) => {
   const last = s.messages && s.messages.length ? s.messages[s.messages.length - 1].time : 0
@@ -93,7 +94,10 @@ function load() {
     sessions.value = []
   }
   try { sideCollapsed.value = localStorage.getItem('kb_ai_side_collapsed') === '1' } catch (e) { void e }
-  if (sessions.value.length) currentId.value = sortedSessions.value[0].id
+  if (sessions.value.length) {
+    currentId.value = sortedSessions.value[0].id
+    scrollToBottom()
+  }
 }
 
 function save() {
@@ -130,8 +134,27 @@ function switchSession(id) {
 
 function scrollToBottom() {
   nextTick(() => {
-    if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
+      })
+    })
   })
+}
+
+function questionLabel(m) {
+  const base = String(m.content || '').replace(/\s+/g, ' ').trim()
+  if (base) return base
+  if (m.files && m.files.length) return '文件：' + m.files.map(f => f.name).join('、')
+  return '（空问题）'
+}
+
+function scrollToQuestion(id) {
+  const box = messageList.value
+  const node = box && box.querySelector('#uq_' + id)
+  if (!box || !node) return
+  const top = node.offsetTop - box.offsetTop - 16
+  box.scrollTo({ top, behavior: 'smooth' })
 }
 
 function titleFrom(text) {
@@ -271,13 +294,17 @@ async function send(preset) {
     save()
   }
 
+  const history = session.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
+  const queryText = text || ('请分析我上传的文件：' + pending.map(a => a.name).join('、'))
+  await streamAnswer(session, history, queryText)
+}
+
+async function streamAnswer(session, history, queryText) {
   generating.value = true
   abortController.value = new AbortController()
   let answerId = null
   let answer = ''
   try {
-    const history = session.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
-    const queryText = text || ('请分析我上传的文件：' + pending.map(a => a.name).join('、'))
     for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), abortController.value.signal, session.id)) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
@@ -324,6 +351,49 @@ async function send(preset) {
 
 function stop() {
   if (abortController.value) abortController.value.abort()
+}
+
+const copiedId = ref(null)
+
+function copyAnswer(msg) {
+  const text = String(msg.content || '').replace(/```widget[\s\S]*?```/g, '').trim()
+  copiedId.value = msg.id
+  setTimeout(() => { copiedId.value = null }, 1500)
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text, () => {}))
+  } else {
+    fallbackCopy(text, () => {})
+  }
+}
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try { document.execCommand('copy'); done() } catch (e) { void e }
+  document.body.removeChild(ta)
+}
+
+async function regenerate(msg) {
+  if (generating.value) return
+  const session = current.value
+  if (!session) return
+  const idx = session.messages.findIndex(m => m.id === msg.id)
+  if (idx < 0) return
+  let qIdx = -1
+  for (let i = idx - 1; i >= 0; i--) {
+    if (session.messages[i].role === 'user') { qIdx = i; break }
+  }
+  if (qIdx < 0) return
+  const question = session.messages[qIdx]
+  const history = session.messages.slice(0, qIdx).map(m => ({ role: m.role, content: m.content }))
+  const queryText = question.content || ('请分析我上传的文件：' + (question.files || []).map(f => f.name).join('、'))
+  session.messages.splice(idx)
+  save()
+  await streamAnswer(session, history, queryText)
 }
 
 const feedbackTarget = ref(null)
@@ -609,7 +679,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-for="m in messages" :key="m.id" class="ai-msg" :class="m.role">
+          <div v-for="m in messages" :key="m.id" class="ai-msg" :class="m.role" :id="'uq_' + m.id">
             <div v-if="m.role === 'assistant'" class="ai-avatar">AI</div>
             <div class="ai-bubble" @click="onBubbleClick($event, m)">
               <div v-if="m.files && m.files.length" class="ai-sent-files">
@@ -650,11 +720,31 @@ onMounted(() => {
                 </button>
               </div>
               <div v-if="m.role === 'assistant' && !generating && m.content" class="ai-feedback">
-                <button class="ai-fb-btn" :class="{ on: m.rated === 1 }" title="有帮助" @click="rate(m, 1)">👍</button>
-                <button class="ai-fb-btn" :class="{ on: m.rated === 0 }" title="有问题" @click="rate(m, 0)">👎</button>
+                <button class="ai-fb-btn" :class="{ on: copiedId === m.id }" :title="copiedId === m.id ? '已复制' : '复制回答'" @click="copyAnswer(m)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>{{ copiedId === m.id ? '已复制' : '复制' }}</span>
+                </button>
+                <button class="ai-fb-btn" title="重新生成" @click="regenerate(m)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+                  <span>重新生成</span>
+                </button>
+                <span class="ai-fb-sep"></span>
+                <button class="ai-fb-btn" :class="{ on: m.rated === 1 }" title="有帮助" @click="rate(m, 1)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.7l1.4-9A2 2 0 0 0 19.7 9H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                </button>
+                <button class="ai-fb-btn" :class="{ on: m.rated === 0 }" title="有问题" @click="rate(m, 0)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9A2 2 0 0 0 4.3 15H10z"/><path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
+                </button>
               </div>
             </div>
             <div v-if="m.role === 'user'" class="ai-user-avatar">我</div>
+          </div>
+        </div>
+
+        <div v-if="userQuestions.length" class="ai-question-rail">
+          <div class="ai-question-rail-title">本会话问题</div>
+          <div class="ai-question-rail-list">
+            <button v-for="q in userQuestions" :key="q.id" class="ai-question-rail-item" :title="questionLabel(q)" @click="scrollToQuestion(q.id)">{{ questionLabel(q) }}</button>
           </div>
         </div>
 
