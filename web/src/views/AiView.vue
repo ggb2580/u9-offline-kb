@@ -29,6 +29,7 @@ const renameText = ref('')
 
 const modeLabel = ref('智能问答')
 const modeTip = ref('正在连接智能体服务…')
+const embeddingDegraded = ref(false)
 
 const quickQuestions = [
   '采购订单的流程是怎样的？',
@@ -591,6 +592,7 @@ function parseContent(text) {
 
 async function loadMode() {
   const info = await getAiPublicConfig()
+  embeddingDegraded.value = !!(info && info.embeddingLocal === 'true')
   if (!info || info.enabled === 'false') {
     modeLabel.value = '已关闭'
     modeTip.value = 'AI助手已在后台关闭，请联系管理员开启'
@@ -607,6 +609,9 @@ async function loadMode() {
   } else {
     modeLabel.value = '演示模式 · 本地模拟'
     modeTip.value = '当前为演示模式，回复来自本地模拟数据。可在后台「AI配置」中填入密钥切换到在线模式'
+  }
+  if (embeddingDegraded.value) {
+    modeTip.value = '语义检索已降级：未配置嵌入模型密钥，当前仅按关键词检索（同义改写可能匹配不到）。请管理员在「AI配置」中填写 Embedding API Key'
   }
 }
 
@@ -625,6 +630,7 @@ onMounted(() => {
       <span class="ai-title">AI 助手</span>
       <span class="ai-sub">基于知识库的智能问答</span>
       <span class="ai-spacer"></span>
+      <span v-if="embeddingDegraded" class="ai-degraded" title="语义检索已降级为关键词检索">检索降级</span>
       <span class="ai-mode">{{ modeLabel }}</span>
     </header>
 

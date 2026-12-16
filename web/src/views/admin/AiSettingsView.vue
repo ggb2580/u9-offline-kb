@@ -15,7 +15,11 @@ const form = ref({
   maxTokens: '1024',
   embeddingBaseUrl: '',
   embeddingModel: '',
-  embeddingApiKey: ''
+  embeddingApiKey: '',
+  rerankProvider: 'model',
+  rerankModel: '',
+  rerankBaseUrl: '',
+  rerankApiKey: ''
 })
 
 const PRESETS = {
@@ -75,7 +79,11 @@ async function load() {
       maxTokens: data.maxTokens || '1024',
       embeddingBaseUrl: data.embeddingBaseUrl || '',
       embeddingModel: data.embeddingModel || '',
-      embeddingApiKey: data.embeddingApiKey || ''
+      embeddingApiKey: data.embeddingApiKey || '',
+      rerankProvider: data.rerankProvider || 'model',
+      rerankModel: data.rerankModel || '',
+      rerankBaseUrl: data.rerankBaseUrl || '',
+      rerankApiKey: data.rerankApiKey || ''
     }
     dirty.value = false
   } catch (e) {
@@ -123,7 +131,11 @@ async function save() {
       maxTokens: String(maxTokens),
       embeddingBaseUrl: form.value.embeddingBaseUrl.trim(),
       embeddingModel: form.value.embeddingModel.trim(),
-      embeddingApiKey: form.value.embeddingApiKey.trim()
+      embeddingApiKey: form.value.embeddingApiKey.trim(),
+      rerankProvider: form.value.rerankProvider,
+      rerankModel: form.value.rerankModel.trim(),
+      rerankBaseUrl: form.value.rerankBaseUrl.trim(),
+      rerankApiKey: form.value.rerankApiKey.trim()
     })
     dirty.value = false
     showToast('保存成功，配置已即时生效（无需重启）', 'success')
@@ -230,6 +242,33 @@ onMounted(load)
         <label>API Key</label>
         <input type="password" v-model="form.embeddingApiKey" @input="markDirty" placeholder="留空复用对话 API Key" autocomplete="new-password" />
       </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">重排模型（Rerank）</div>
+      <div class="sec-card-desc">对检索候选做相关性重排。专用模型比对话大模型打分更快更准更省。失败时自动降级为对话模型打分；关闭则完全跳过重排。</div>
+      <div class="sec-row">
+        <label>重排方式</label>
+        <select v-model="form.rerankProvider" @change="markDirty">
+          <option value="model">专用重排模型（推荐）</option>
+          <option value="llm">对话模型打分（较慢）</option>
+          <option value="off">关闭重排</option>
+        </select>
+      </div>
+      <template v-if="form.rerankProvider === 'model'">
+        <div class="sec-row">
+          <label>接口地址</label>
+          <input type="text" v-model="form.rerankBaseUrl" @input="markDirty" placeholder="https://api.siliconflow.cn/v1/rerank" />
+        </div>
+        <div class="sec-row">
+          <label>模型名称</label>
+          <input type="text" v-model="form.rerankModel" @input="markDirty" placeholder="BAAI/bge-reranker-v2-m3" />
+        </div>
+        <div class="sec-row">
+          <label>API Key</label>
+          <input type="password" v-model="form.rerankApiKey" @input="markDirty" placeholder="留空复用向量模型 API Key" autocomplete="new-password" />
+        </div>
+      </template>
     </div>
 
     <div class="sec-actions">

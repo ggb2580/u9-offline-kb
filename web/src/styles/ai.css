@@ -6,6 +6,7 @@
 .ai-sub { font-size: 13px; color: #94a3b8; border-left: 1px solid #e8ecf4; padding-left: 13px; }
 .ai-spacer { flex: 1; }
 .ai-mode { font-size: 12px; color: #3b5bdb; background: #eef3ff; padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+.ai-degraded { font-size: 12px; color: #b45309; background: #fff7ed; border: 1px solid #fed7aa; padding: 6px 12px; border-radius: 999px; font-weight: 600; cursor: help; }
 .ai-body { flex: 1; display: flex; min-height: 0; }
 
 .ai-side { width: 260px; min-width: 260px; background: #fff; border-right: 1px solid #eceff6; display: flex; flex-direction: column; padding: 20px 14px; transition: width .2s ease, min-width .2s ease, padding .2s ease; overflow: hidden; }
