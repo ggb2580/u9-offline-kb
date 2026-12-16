@@ -1,0 +1,62 @@
+<svg viewBox="0 0 680 530" width="100%" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<title>U9 离线知识库系统架构图</title>
+<desc>分层展示浏览器客户端、Vue 前端、Spring Boot 后端、数据存储与外部 AI 服务的关系</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="#888780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+<g>
+<rect x="45" y="40" width="180" height="56" rx="10" fill="#444441" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="135" y="61" text-anchor="middle" dominant-baseline="central" fill="#F1EFE8" font-size="14" font-weight="600">前台浏览</text>
+<text x="135" y="80" text-anchor="middle" dominant-baseline="central" fill="#D3D1C7" font-size="12">三栏布局 · 搜索 · 带图原文</text>
+</g>
+<g>
+<rect x="250" y="40" width="180" height="56" rx="10" fill="#444441" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="340" y="61" text-anchor="middle" dominant-baseline="central" fill="#F1EFE8" font-size="14" font-weight="600">后台管理</text>
+<text x="340" y="80" text-anchor="middle" dominant-baseline="central" fill="#D3D1C7" font-size="12">栏目 · 文章 · 知识库 · 设置</text>
+</g>
+<g>
+<rect x="455" y="40" width="180" height="56" rx="10" fill="#444441" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="545" y="61" text-anchor="middle" dominant-baseline="central" fill="#F1EFE8" font-size="14" font-weight="600">AI 问答</text>
+<text x="545" y="80" text-anchor="middle" dominant-baseline="central" fill="#D3D1C7" font-size="12">RAG 检索 · 交互组件</text>
+</g>
+<path d="M135 96 L135 117" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M340 96 L340 117" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M545 96 L545 117" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g>
+<rect x="40" y="120" width="600" height="64" rx="12" fill="#0C447C" stroke="#85B7EB" stroke-width="0.5"/>
+<text x="340" y="143" text-anchor="middle" dominant-baseline="central" fill="#E6F1FB" font-size="14" font-weight="600">前端  Vue 3 + Vite  ·  开发服务 :5173</text>
+<text x="340" y="165" text-anchor="middle" dominant-baseline="central" fill="#B5D4F4" font-size="12">vue-router 路由 · pinia 状态 · axios 请求 · vditor 富文本</text>
+</g>
+<path d="M340 184 L340 208" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="350" y="198" fill="#5F5E5A" font-size="11">/api · /upload 反向代理</text>
+<g>
+<rect x="40" y="210" width="600" height="180" rx="20" fill="#3C3489" stroke="#AFA9EC" stroke-width="0.5"/>
+<text x="60" y="234" dominant-baseline="central" fill="#EEEDFE" font-size="14" font-weight="600">后端  Spring Boot 4.2  ·  Java 21  ·  服务端口 :18080</text>
+<rect x="60" y="248" width="560" height="40" rx="8" fill="#2C2C2A" stroke="#888780" stroke-width="0.5"/>
+<text x="340" y="268" text-anchor="middle" dominant-baseline="central" fill="#F1EFE8" font-size="13">请求拦截器链   认证鉴权 · IP 白名单 · 限流 · 操作日志</text>
+<rect x="60" y="300" width="270" height="74" rx="10" fill="#0C447C" stroke="#85B7EB" stroke-width="0.5"/>
+<text x="195" y="322" text-anchor="middle" dominant-baseline="central" fill="#E6F1FB" font-size="13" font-weight="600">业务模块</text>
+<text x="195" y="342" text-anchor="middle" dominant-baseline="central" fill="#B5D4F4" font-size="12">栏目 · 文章 · 搜索 · 权限</text>
+<text x="195" y="360" text-anchor="middle" dominant-baseline="central" fill="#B5D4F4" font-size="12">文件 · 系统 · 日志</text>
+<rect x="350" y="300" width="270" height="74" rx="10" fill="#085041" stroke="#5DCAA5" stroke-width="0.5"/>
+<text x="485" y="322" text-anchor="middle" dominant-baseline="central" fill="#E1F5EE" font-size="13" font-weight="600">AI 与 RAG 模块</text>
+<text x="485" y="342" text-anchor="middle" dominant-baseline="central" fill="#9FE1CB" font-size="12">knowledge · rag（切片/检索/重排）</text>
+<text x="485" y="360" text-anchor="middle" dominant-baseline="central" fill="#9FE1CB" font-size="12">ai · AG-UI / SSE 流式问答</text>
+</g>
+<path d="M250 390 L185 417" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M430 390 L495 417" fill="none" stroke="#888780" stroke-width="1.5" marker-end="url(#arrow)"/>
+<g>
+<rect x="40" y="420" width="290" height="90" rx="12" fill="#27500A" stroke="#97C459" stroke-width="0.5"/>
+<text x="185" y="446" text-anchor="middle" dominant-baseline="central" fill="#EAF3DE" font-size="14" font-weight="600">数据层</text>
+<text x="185" y="470" text-anchor="middle" dominant-baseline="central" fill="#C0DD97" font-size="12">MySQL u9kb · 13 张业务表</text>
+<text x="185" y="490" text-anchor="middle" dominant-baseline="central" fill="#C0DD97" font-size="12">本地文件 upload/ 原件·文本·图片</text>
+</g>
+<g>
+<rect x="350" y="420" width="290" height="90" rx="12" fill="#633806" stroke="#EF9F27" stroke-width="0.5"/>
+<text x="495" y="446" text-anchor="middle" dominant-baseline="central" fill="#FAEEDA" font-size="14" font-weight="600">外部 AI 服务</text>
+<text x="495" y="470" text-anchor="middle" dominant-baseline="central" fill="#FAC775" font-size="12">智谱 GLM 大模型（问答 / 重排）</text>
+<text x="495" y="490" text-anchor="middle" dominant-baseline="central" fill="#FAC775" font-size="12">硅基流动 bge-m3（向量化）</text>
+</g>
+</svg>
