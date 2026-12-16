@@ -22,13 +22,17 @@ const budgetUsed = computed(() => {
 async function load() {
   loading.value = true
   try {
-    const [s, b] = await Promise.all([usageApi.stats(), usageApi.balance()])
-    stats.value = (s && s.data) || null
-    balance.value = (b && b.data) || null
+    stats.value = await usageApi.stats() || null
   } catch (e) {
+    stats.value = null
     scheduleToast(toast, '加载用量数据失败：' + (e.message || '未知错误'))
   } finally {
     loading.value = false
+  }
+  try {
+    balance.value = await usageApi.balance() || null
+  } catch (e) {
+    balance.value = { available: false, message: '余额查询失败：' + (e.message || '未知错误') }
   }
 }
 
