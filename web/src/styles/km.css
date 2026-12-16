@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; padding: 0; }
-body { font: 13px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif; color: #1f2937; background: #f4f6fb; overflow: hidden; -webkit-font-smoothing: antialiased; }
+body { font: 14px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif; color: #1f2937; background: #f4f6fb; overflow: hidden; -webkit-font-smoothing: antialiased; }
 a { color: #3b5bdb; text-decoration: none; cursor: pointer; }
 a:hover { color: #2f49b3; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: #1f2937; }
