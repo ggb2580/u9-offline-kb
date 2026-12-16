@@ -84,6 +84,9 @@ export const articleApi = {
   update: data => request.put('/articles', data),
   changeStatus: (id, status) => request.put(`/articles/${id}/status`, { status }),
   delete: id => request.delete(`/articles/${id}`),
+  batchCategory: data => request.put('/articles/batch/category/update', data),
+  batchStatus: data => request.put('/articles/batch/status/update', data),
+  batchDelete: data => request.delete('/articles/batch/delete/all', { data }),
   importFile: (file, params) => {
     const form = new FormData()
     form.append('file', file)

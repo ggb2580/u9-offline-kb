@@ -3,6 +3,7 @@ package com.u9.kb.article.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.u9.kb.article.dto.ArticleBatchRequest;
 import com.u9.kb.article.dto.ArticleSaveRequest;
 import com.u9.kb.article.entity.Article;
 import com.u9.kb.article.enums.ArticleStatus;
@@ -134,6 +135,56 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             throw new BizException(ErrorCode.NOT_FOUND, "文章不存在");
         }
         removeById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchUpdateCategory(ArticleBatchRequest request) {
+        if (request.getIds() == null || request.getIds().isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "未选择文章");
+        }
+        if (request.getCategoryId() == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "请选择目标栏目");
+        }
+        Category category = categoryService.getById(request.getCategoryId());
+        if (category == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "目标栏目不存在");
+        }
+        String channel = request.getChannelKey() != null && !request.getChannelKey().isBlank()
+                ? request.getChannelKey() : category.getChannelKey();
+        Article update = new Article();
+        update.setCategoryId(request.getCategoryId());
+        update.setChannelKey(channel);
+        return baseMapper.update(update, Wrappers.<Article>lambdaUpdate()
+                .in(Article::getId, request.getIds()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchUpdateStatus(ArticleBatchRequest request) {
+        if (request.getIds() == null || request.getIds().isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "未选择文章");
+        }
+        if (!ArticleStatus.isValid(request.getStatus())) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "状态值非法");
+        }
+        String status = request.getStatus().toUpperCase();
+        Article update = new Article();
+        update.setStatus(status);
+        if (ArticleStatus.PUBLISHED.name().equalsIgnoreCase(status)) {
+            update.setPublishedAt(LocalDateTime.now());
+        }
+        return baseMapper.update(update, Wrappers.<Article>lambdaUpdate()
+                .in(Article::getId, request.getIds()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchDelete(ArticleBatchRequest request) {
+        if (request.getIds() == null || request.getIds().isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "未选择文章");
+        }
+        return baseMapper.deleteBatchIds(request.getIds());
     }
 
     @Override

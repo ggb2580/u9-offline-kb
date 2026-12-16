@@ -1,5 +1,6 @@
 package com.u9.kb.article.controller;
 
+import com.u9.kb.article.dto.ArticleBatchRequest;
 import com.u9.kb.article.dto.ArticleImportResult;
 import com.u9.kb.article.dto.ArticleSaveRequest;
 import com.u9.kb.article.entity.Article;
@@ -70,6 +71,21 @@ public class ArticleController {
     public Result<Void> delete(@PathVariable Long id) {
         articleService.deleteArticle(id);
         return Result.ok();
+    }
+
+    @PutMapping("/batch/category/update")
+    public Result<Integer> batchUpdateCategory(@RequestBody ArticleBatchRequest request) {
+        return Result.ok(articleService.batchUpdateCategory(request));
+    }
+
+    @PutMapping("/batch/status/update")
+    public Result<Integer> batchUpdateStatus(@RequestBody ArticleBatchRequest request) {
+        return Result.ok(articleService.batchUpdateStatus(request));
+    }
+
+    @DeleteMapping("/batch/delete/all")
+    public Result<Integer> batchDelete(@RequestBody ArticleBatchRequest request) {
+        return Result.ok(articleService.batchDelete(request));
     }
 
     @PostMapping("/import")

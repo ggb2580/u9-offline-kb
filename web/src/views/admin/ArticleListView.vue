@@ -16,8 +16,14 @@ const statusFilter = ref('')
 const categories = ref([])
 const toast = ref(null)
 const jumpPage = ref(null)
+const selectedIds = ref([])
+const batchCategoryId = ref(null)
+const batchStatus = ref('')
+const batchBusy = ref(false)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
+const allSelected = computed(() => list.value.length > 0 && list.value.every(r => selectedIds.value.includes(r.id)))
+const flatCategories = computed(() => flatten(categories.value))
 
 function gotoJump() {
   const p = Number(jumpPage.value)
@@ -100,6 +106,65 @@ async function doDelete(row) {
   } catch (e) { showToast(e.message, 'error') }
 }
 
+function toggleAll() {
+  if (allSelected.value) {
+    const ids = new Set(list.value.map(r => r.id))
+    selectedIds.value = selectedIds.value.filter(id => !ids.has(id))
+  } else {
+    const ids = new Set(selectedIds.value)
+    list.value.forEach(r => ids.add(r.id))
+    selectedIds.value = [...ids]
+  }
+}
+
+function toggleOne(id) {
+  const idx = selectedIds.value.indexOf(id)
+  if (idx >= 0) selectedIds.value.splice(idx, 1)
+  else selectedIds.value.push(id)
+}
+
+async function batchCategory() {
+  if (!selectedIds.value.length) { showToast('请先勾选文章', 'error'); return }
+  if (!batchCategoryId.value) { showToast('请选择目标栏目', 'error'); return }
+  if (!confirm(`确定将选中的 ${selectedIds.value.length} 篇文章移动到所选栏目？`)) return
+  batchBusy.value = true
+  try {
+    const n = await articleApi.batchCategory({ ids: selectedIds.value, categoryId: batchCategoryId.value })
+    showToast(`已修改 ${n} 篇`, 'success')
+    selectedIds.value = []
+    load()
+  } catch (e) { showToast(e.message, 'error') }
+  finally { batchBusy.value = false }
+}
+
+async function batchChangeStatus() {
+  if (!selectedIds.value.length) { showToast('请先勾选文章', 'error'); return }
+  if (!batchStatus.value) { showToast('请选择目标状态', 'error'); return }
+  if (!confirm(`确定将选中的 ${selectedIds.value.length} 篇文章设为「${batchStatus.value}」？`)) return
+  batchBusy.value = true
+  try {
+    const n = await articleApi.batchStatus({ ids: selectedIds.value, status: batchStatus.value })
+    showToast(`已更新 ${n} 篇`, 'success')
+    selectedIds.value = []
+    load()
+  } catch (e) { showToast(e.message, 'error') }
+  finally { batchBusy.value = false }
+}
+
+async function batchRemove() {
+  if (!selectedIds.value.length) { showToast('请先勾选文章', 'error'); return }
+  if (!confirm(`确定删除选中的 ${selectedIds.value.length} 篇文章？此操作不可恢复。`)) return
+  batchBusy.value = true
+  try {
+    const n = await articleApi.batchDelete({ ids: selectedIds.value })
+    showToast(`已删除 ${n} 篇`, 'success')
+    selectedIds.value = []
+    if (list.value.length === 0 && current.value > 1) current.value--
+    load()
+  } catch (e) { showToast(e.message, 'error') }
+  finally { batchBusy.value = false }
+}
+
 function goPage(p) {
   current.value = p
   load()
@@ -132,8 +197,26 @@ watch(() => route.query.status, () => {
   <div class="admin-page">
     <div class="page-head">
       <h2>{{ pageTitle }}</h2>
-      <button class="km-btn" @click="router.push('/admin/articles/import')">⇪ 文件导入</button>
+      <button class="km-btn" @click="router.push('/admin/articles/import')">⇪ 批量导入</button>
       <button class="km-btn primary" @click="doNew">+ 新增文章</button>
+    </div>
+    <div v-if="selectedIds.length" class="batch-bar">
+      <span class="batch-count">已选 <b>{{ selectedIds.length }}</b> 篇</span>
+      <select v-model="batchCategoryId" class="tb-select" title="目标栏目">
+        <option :value="null">选择栏目</option>
+        <option v-for="c in flatCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
+      <button class="km-btn" :disabled="batchBusy" @click="batchCategory">改栏目</button>
+      <select v-model="batchStatus" class="tb-select" title="目标状态">
+        <option value="">状态</option>
+        <option value="DRAFT">草稿</option>
+        <option value="PENDING">待审核</option>
+        <option value="PUBLISHED">已发布</option>
+        <option value="OFFLINE">已下架</option>
+      </select>
+      <button class="km-btn" :disabled="batchBusy" @click="batchChangeStatus">改状态</button>
+      <button class="km-btn danger" :disabled="batchBusy" @click="batchRemove">批量删除</button>
+      <button class="km-btn" :disabled="batchBusy" @click="selectedIds = []">取消选择</button>
     </div>
     <div class="toolbar">
       <input v-model="keyword" placeholder="标题/摘要/关键字" @keyup.enter="load" class="tb-input">
@@ -150,6 +233,7 @@ watch(() => route.query.status, () => {
       <table class="km-table">
         <thead>
           <tr>
+            <th style="width:38px"><input type="checkbox" :checked="allSelected" @change="toggleAll" title="全选本页"></th>
             <th style="width:50px">ID</th>
             <th>标题</th>
             <th style="width:110px">栏目</th>
@@ -159,7 +243,8 @@ watch(() => route.query.status, () => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in list" :key="row.id">
+          <tr v-for="row in list" :key="row.id" :class="{ 'row-selected': selectedIds.includes(row.id) }">
+            <td><input type="checkbox" :checked="selectedIds.includes(row.id)" @change="toggleOne(row.id)"></td>
             <td>{{ row.id }}</td>
             <td class="title-cell">{{ row.title }}</td>
             <td>{{ catName(row.categoryId) }}</td>
@@ -173,7 +258,7 @@ watch(() => route.query.status, () => {
               <a class="danger" @click="doDelete(row)">删除</a>
             </td>
           </tr>
-          <tr v-if="!list.length"><td colspan="6" class="km-empty">暂无数据</td></tr>
+          <tr v-if="!list.length"><td colspan="7" class="km-empty">暂无数据</td></tr>
         </tbody>
       </table>
     </div>
