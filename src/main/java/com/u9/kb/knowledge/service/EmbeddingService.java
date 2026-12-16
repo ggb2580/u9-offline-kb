@@ -49,7 +49,7 @@ public class EmbeddingService {
 
         HttpClient client = buildClient();
         HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(normalize(baseUrl)))
+                .uri(URI.create(guardedUrl(normalize(baseUrl))))
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + apiKey)
@@ -149,6 +149,11 @@ public class EmbeddingService {
         if (s.endsWith("/")) s = s.substring(0, s.length() - 1);
         if (!s.endsWith("/embeddings")) s = s + "/embeddings";
         return s;
+    }
+
+    private String guardedUrl(String url) {
+        com.u9.kb.security.OutboundUrlGuard.validate(url, configService.get("outboundHostAllowList", ""));
+        return url;
     }
 
     private String abbreviate(String s) {

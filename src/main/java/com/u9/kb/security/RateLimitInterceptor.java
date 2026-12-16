@@ -25,6 +25,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private volatile long lastSweep = 0;
 
     private static final int AI_ANON_LIMIT_PER_MINUTE = 12;
+    private static final int AI_USER_LIMIT_PER_MINUTE = 60;
 
     public RateLimitInterceptor(SecuritySettingService settingService, TokenService tokenService) {
         this.settingService = settingService;
@@ -42,15 +43,17 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
         String authHeader = request.getHeader("Authorization");
         boolean authenticated = tokenService.isValid(TokenService.fromHeader(authHeader));
-        if (authenticated) {
-            return true;
-        }
-        String ip = resolveIp(request);
+        String principal = authenticated
+                ? "u:" + TokenService.fromHeader(authHeader)
+                : "ip:" + resolveIp(request);
         boolean aiEndpoint = path.equals("/api/agui/run") || path.equals("/api/agui/run/sse")
                 || path.startsWith("/api/chat/files");
         if (aiEndpoint) {
-            if (!allow(aiWindows, ip, AI_ANON_LIMIT_PER_MINUTE)) {
-                reject(response, "AI 问答请求过于频繁，请稍后再试或登录后使用");
+            int aiLimit = authenticated ? AI_USER_LIMIT_PER_MINUTE : AI_ANON_LIMIT_PER_MINUTE;
+            if (!allow(aiWindows, principal, aiLimit)) {
+                reject(response, authenticated
+                        ? "AI 问答请求过于频繁，请稍后再试"
+                        : "AI 问答请求过于频繁，请稍后再试或登录后使用");
                 return false;
             }
         }
@@ -58,7 +61,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (limit <= 0) {
             return true;
         }
-        if (!allow(windows, ip, limit)) {
+        if (!allow(windows, principal, limit)) {
             reject(response, "请求过于频繁，请稍后再试");
             return false;
         }

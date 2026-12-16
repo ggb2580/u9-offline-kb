@@ -46,7 +46,7 @@ public class LlmClient {
         String json = objectMapper.writeValueAsString(body);
 
         HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(normalize(baseUrl)))
+                .uri(URI.create(guardedUrl(normalize(baseUrl))))
                 .timeout(Duration.ofSeconds(90))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + apiKey)
@@ -77,6 +77,11 @@ public class LlmClient {
             s = s + "/chat/completions";
         }
         return s;
+    }
+
+    private String guardedUrl(String url) {
+        com.u9.kb.security.OutboundUrlGuard.validate(url, configService.get("outboundHostAllowList", ""));
+        return url;
     }
 
     private HttpClient buildClient() {

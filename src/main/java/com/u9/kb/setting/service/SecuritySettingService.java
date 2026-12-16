@@ -5,6 +5,8 @@ import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.setting.entity.SecuritySetting;
 import com.u9.kb.setting.mapper.SecuritySettingMapper;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Cipher;
@@ -21,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class SecuritySettingService {
+
+    private static final Logger log = LoggerFactory.getLogger(SecuritySettingService.class);
 
     private static final String ENC_PREFIX = "enc:v1:";
     private static final Set<String> SECRET_KEYS = Set.of("aiApiKey", "embeddingApiKey", "rerankApiKey", "authPassword");
@@ -45,6 +49,10 @@ public class SecuritySettingService {
         }
         cache.clear();
         cache.putAll(fresh);
+        String pwd = fresh.get("authPassword");
+        if (pwd == null || pwd.isBlank() || "admin123".equals(pwd) || "admin".equals(pwd)) {
+            log.warn("安全告警：后台仍在使用默认弱口令，请登录后立即在「安全设置」中修改管理员密码！");
+        }
     }
 
     private String decryptForCache(String key, String raw) {
