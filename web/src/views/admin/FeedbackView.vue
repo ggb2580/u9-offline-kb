@@ -118,7 +118,7 @@ onMounted(load)
 .fb-head > div { flex: 1; }
 .fb-head h2 { margin: 0 0 6px; font-size: 19px; color: #1e293b; font-weight: 600; }
 .fb-head p { margin: 0; font-size: 13px; color: #94a3b8; line-height: 1.6; }
-.fb-head select { height: 36px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; color: #475569; background: #fff; }
+.fb-head select { height: 36px; padding: 0 34px 0 13px; border: 1px solid #e4e9f2; border-radius: 10px; font-size: 13px; color: #475569; background: #fff; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 .fb-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 50px 0; }
 .fb-list { display: flex; flex-direction: column; gap: 12px; }
 .fb-card { background: #fff; border: 1px solid #e8ecf4; border-radius: 10px; padding: 16px 18px; }

@@ -248,8 +248,10 @@ onMounted(load)
 .sec-card { background: #fff; border: 1px solid #eceff5; padding: 18px 20px; margin-bottom: 14px; border-radius: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.04); }
 .sec-card-title { font-weight: 600; color: #1e293b; margin-bottom: 8px; font-size: 14px; }
 .sec-card-desc { color: #94a3b8; font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
-.sec-card textarea, .sec-card input, .sec-card select { width: 100%; max-width: 640px; box-sizing: border-box; border: 1px solid #e2e8f2; border-radius: 7px; padding: 9px 11px; font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
-.sec-card textarea:focus, .sec-card input:focus, .sec-card select:focus { border-color: #3b5bdb; box-shadow: 0 0 0 3px rgba(59,91,219,.1); }
+.sec-card textarea, .sec-card input, .sec-card select { width: 100%; max-width: 640px; box-sizing: border-box; border: 1px solid #e4e9f2; border-radius: 10px; padding: 0 13px; height: 38px; font-size: 13px; font-family: inherit; outline: none; transition: border-color .16s, box-shadow .16s; }
+.sec-card textarea { height: auto; padding: 10px 13px; }
+.sec-card select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.sec-card textarea:focus, .sec-card input:focus, .sec-card select:focus { border-color: #8aa2ff; box-shadow: 0 0 0 3px rgba(59,91,219,.12); }
 .sec-card textarea { resize: vertical; line-height: 1.6; }
 .sec-hint { color: #94a3b8; font-size: 12px; margin-top: 10px; line-height: 1.6; }
 .sec-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -262,11 +264,6 @@ onMounted(load)
 .preset-btn.on { border-color: #3b5bdb; color: #3b5bdb; background: #f5f7ff; }
 .sec-actions { display: flex; align-items: center; gap: 14px; padding: 6px 0 20px; }
 .sec-dirty { color: #d97706; font-size: 13px; }
-.km-btn { padding: 0 15px; height: 32px; border: 1px solid #e2e8f2; background: #fff; cursor: pointer; font-size: 13px; font-weight: 500; border-radius: 7px; color: #526075; transition: all .12s; }
-.km-btn:hover { border-color: #c7d3f0; color: #2f49b3; }
-.km-btn.primary { background: #3b5bdb; color: #fff; border-color: #3b5bdb; }
-.km-btn.primary:hover { background: #2f49b3; color: #fff; }
-.km-btn:disabled { opacity: .5; cursor: not-allowed; }
 .km-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #1e293b; color: #fff; z-index: 999; font-size: 13px; border-radius: 8px; box-shadow: 0 12px 32px rgba(16,24,40,.22); }
 .km-toast.success { background: #1a7f43; }
 .km-toast.error { background: #d64545; }
