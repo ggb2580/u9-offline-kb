@@ -65,14 +65,19 @@ import java.util.Map;
 @Service
 public class DocumentRenderService {
 
+    private static final long MAX_RENDER_BYTES = 50L * 1024 * 1024;
+
     static {
-        ZipSecureFile.setMinInflateRatio(-1.0);
+        ZipSecureFile.setMinInflateRatio(0.01);
     }
 
     @Value("${upload.dir:./upload}")
     private String uploadDir;
 
     public String render(byte[] bytes, String filename) throws Exception {
+        if (bytes == null || bytes.length > MAX_RENDER_BYTES) {
+            throw new IllegalArgumentException("文件过大，上限 50MB");
+        }
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         if (name.endsWith(".docx")) return renderDocx(bytes, filename);
         if (name.endsWith(".doc")) return renderDocLegacy(bytes, filename);

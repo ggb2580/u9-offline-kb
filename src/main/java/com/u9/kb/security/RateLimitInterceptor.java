@@ -21,7 +21,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private final TokenService tokenService;
 
     private final Map<String, Deque<Long>> windows = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Long>> aiWindows = new ConcurrentHashMap<>();
     private volatile long lastSweep = 0;
+
+    private static final int AI_ANON_LIMIT_PER_MINUTE = 12;
 
     public RateLimitInterceptor(SecuritySettingService settingService, TokenService tokenService) {
         this.settingService = settingService;
@@ -38,22 +41,35 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
         String authHeader = request.getHeader("Authorization");
-        if (tokenService.isValid(TokenService.fromHeader(authHeader))) {
+        boolean authenticated = tokenService.isValid(TokenService.fromHeader(authHeader));
+        if (authenticated) {
             return true;
+        }
+        String ip = resolveIp(request);
+        boolean aiEndpoint = path.equals("/api/agui/run") || path.equals("/api/agui/run/sse")
+                || path.startsWith("/api/chat/files");
+        if (aiEndpoint) {
+            if (!allow(aiWindows, ip, AI_ANON_LIMIT_PER_MINUTE)) {
+                reject(response, "AI 问答请求过于频繁，请稍后再试或登录后使用");
+                return false;
+            }
         }
         int limit = settingService.getInt("ratePerMinute", 120);
         if (limit <= 0) {
             return true;
         }
-        String ip = resolveIp(request);
-        if (!allow(ip, limit)) {
-            response.setStatus(429);
-            response.setContentType("application/json;charset=UTF-8");
-            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            response.getWriter().write("{\"code\":429,\"message\":\"请求过于频繁，请稍后再试\",\"data\":null}");
+        if (!allow(windows, ip, limit)) {
+            reject(response, "请求过于频繁，请稍后再试");
             return false;
         }
         return true;
+    }
+
+    private void reject(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(429);
+        response.setContentType("application/json;charset=UTF-8");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write("{\"code\":429,\"message\":\"" + message + "\",\"data\":null}");
     }
 
     private String resolveIp(HttpServletRequest request) {
@@ -67,21 +83,18 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     }
 
     private boolean allow(String ip, int limit) {
+        return allow(windows, ip, limit);
+    }
+
+    private boolean allow(Map<String, Deque<Long>> store, String ip, int limit) {
         long now = System.currentTimeMillis();
         long cutoff = now - 60_000L;
         if (now - lastSweep > 60_000L) {
             lastSweep = now;
-            windows.entrySet().removeIf(entry -> {
-                Deque<Long> q = entry.getValue();
-                synchronized (q) {
-                    while (!q.isEmpty() && q.peekFirst() < cutoff) {
-                        q.pollFirst();
-                    }
-                    return q.isEmpty();
-                }
-            });
+            sweep(store, cutoff);
+            sweep(aiWindows, cutoff);
         }
-        Deque<Long> queue = windows.computeIfAbsent(ip, k -> new ArrayDeque<>());
+        Deque<Long> queue = store.computeIfAbsent(ip, k -> new ArrayDeque<>());
         synchronized (queue) {
             while (!queue.isEmpty() && queue.peekFirst() < cutoff) {
                 queue.pollFirst();
@@ -92,5 +105,17 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             queue.addLast(now);
         }
         return true;
+    }
+
+    private void sweep(Map<String, Deque<Long>> store, long cutoff) {
+        store.entrySet().removeIf(entry -> {
+            Deque<Long> q = entry.getValue();
+            synchronized (q) {
+                while (!q.isEmpty() && q.peekFirst() < cutoff) {
+                    q.pollFirst();
+                }
+                return q.isEmpty();
+            }
+        });
     }
 }

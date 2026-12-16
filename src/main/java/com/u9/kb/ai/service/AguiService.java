@@ -22,7 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import jakarta.annotation.PreDestroy;
 
 @Service
 public class AguiService {
@@ -74,6 +78,21 @@ public class AguiService {
     private final com.u9.kb.rag.pipeline.ContextBuilder contextBuilder;
     private final com.u9.kb.rag.pipeline.CitationExpander citationExpander;
 
+    private final ExecutorService executor = new ThreadPoolExecutor(
+            4, 32, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(),
+            r -> {
+                Thread t = new Thread(r, "agui-run");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.CallerRunsPolicy());
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdown();
+    }
+
     public AguiService(AiConfigService configService, ObjectMapper objectMapper,
                        com.u9.kb.knowledge.service.RetrievalService retrievalService,
                        com.u9.kb.rag.retrieval.HybridRetrievalService hybridRetrievalService,
@@ -92,13 +111,12 @@ public class AguiService {
     }
 
     public SseEmitter run(AguiRunRequest request) {
-        SseEmitter emitter = new SseEmitter(300000L);
+        long timeoutMs = configService.getInt("aguiTimeoutSeconds", 300) * 1000L;
+        SseEmitter emitter = new SseEmitter(timeoutMs);
         AtomicBoolean cancelled = new AtomicBoolean(false);
         emitter.onCompletion(() -> cancelled.set(true));
         emitter.onTimeout(() -> cancelled.set(true));
-        Thread worker = new Thread(() -> doRun(request, emitter, cancelled), "agui-run");
-        worker.setDaemon(true);
-        worker.start();
+        executor.execute(() -> doRun(request, emitter, cancelled));
         return emitter;
     }
 

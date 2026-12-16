@@ -35,13 +35,18 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class DocumentParser {
 
+    private static final long MAX_UPLOAD_BYTES = 50L * 1024 * 1024;
+
     static {
-        ZipSecureFile.setMinInflateRatio(-1.0);
+        ZipSecureFile.setMinInflateRatio(0.01);
     }
 
     public String parse(MultipartFile file) throws Exception {
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
         byte[] bytes = file.getBytes();
+        if (bytes.length > MAX_UPLOAD_BYTES) {
+            throw new IllegalArgumentException("文件过大，上限 50MB");
+        }
         if (name.endsWith(".pdf")) return parsePdf(bytes);
         if (name.endsWith(".docx")) return parseDocx(bytes);
         if (name.endsWith(".doc")) throw new IllegalArgumentException("旧版 .doc 不支持，请另存为 .docx");

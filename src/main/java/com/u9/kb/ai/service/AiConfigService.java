@@ -29,6 +29,10 @@ public class AiConfigService {
         result.put("embeddingBaseUrl", settingService.get("embeddingBaseUrl", "https://api.siliconflow.cn/v1/embeddings"));
         result.put("embeddingModel", settingService.get("embeddingModel", "BAAI/bge-m3"));
         result.put("embeddingApiKey", settingService.get("embeddingApiKey", ""));
+        result.put("rerankProvider", settingService.get("rerankProvider", "model"));
+        result.put("rerankModel", settingService.get("rerankModel", "BAAI/bge-reranker-v2-m3"));
+        result.put("rerankBaseUrl", settingService.get("rerankBaseUrl", "https://api.siliconflow.cn/v1/rerank"));
+        result.put("rerankApiKey", settingService.get("rerankApiKey", ""));
         return result;
     }
 
@@ -39,6 +43,8 @@ public class AiConfigService {
         result.put("provider", settingService.get("aiProvider", "zhipu"));
         result.put("model", settingService.get("aiModel", "glm-4-flash"));
         result.put("apiKeySet", settingService.get("aiApiKey", "").isEmpty() ? "false" : "true");
+        String embedKey = settingService.get("embeddingApiKey", settingService.get("aiApiKey", ""));
+        result.put("embeddingLocal", String.valueOf(embedKey == null || embedKey.isBlank()));
         return result;
     }
 
@@ -59,6 +65,10 @@ public class AiConfigService {
         putIfPresent(mapped, values, "embeddingBaseUrl", "embeddingBaseUrl");
         putIfPresent(mapped, values, "embeddingModel", "embeddingModel");
         putIfPresent(mapped, values, "embeddingApiKey", "embeddingApiKey");
+        putIfPresent(mapped, values, "rerankProvider", "rerankProvider");
+        putIfPresent(mapped, values, "rerankModel", "rerankModel");
+        putIfPresent(mapped, values, "rerankBaseUrl", "rerankBaseUrl");
+        putIfPresent(mapped, values, "rerankApiKey", "rerankApiKey");
         settingService.update(mapped);
     }
 

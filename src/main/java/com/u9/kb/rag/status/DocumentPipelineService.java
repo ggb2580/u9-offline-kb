@@ -14,6 +14,7 @@ import com.u9.kb.rag.chunker.Chunk;
 import com.u9.kb.rag.chunker.SplitterConfig;
 import com.u9.kb.rag.chunker.StructuredChunker;
 import com.u9.kb.rag.chunker.Tokens;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.security.MessageDigest;
@@ -51,6 +52,11 @@ public class DocumentPipelineService {
         this.indexService = indexService;
         this.chunker = chunker;
         this.enrichService = enrichService;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdown();
     }
 
     public void submit(Long docId, String text, int kbChunkSize, int kbOverlap, String strategy,

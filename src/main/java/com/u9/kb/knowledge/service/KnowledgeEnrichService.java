@@ -7,6 +7,7 @@ import com.u9.kb.knowledge.mapper.KnowledgeDocMapper;
 import com.u9.kb.knowledge.mapper.KnowledgeFaqMapper;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -39,6 +40,11 @@ public class KnowledgeEnrichService {
         this.llmClient = llmClient;
         this.objectMapper = objectMapper;
         this.indexService = indexService;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdown();
     }
 
     public void enrichAsync(Long docId) {
