@@ -183,6 +183,10 @@ public class RagSettings {
         return getDouble("composite-source-weight", instance == null ? 0.1 : instance.compositeSourceWeightDefault);
     }
 
+    public static int embeddingDim() {
+        return getInt("embeddingDim", 1024);
+    }
+
     public Map<String, String> getForAdmin() {
         Map<String, String> result = new LinkedHashMap<>();
         result.put("chunkSize", String.valueOf(chunkSize()));

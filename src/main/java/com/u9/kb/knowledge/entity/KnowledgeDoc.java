@@ -53,4 +53,6 @@ public class KnowledgeDoc extends BaseEntity {
     private java.time.LocalDateTime processedAt;
 
     private String customMetadata;
+
+    private String tenantId;
 }

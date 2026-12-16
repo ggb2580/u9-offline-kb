@@ -31,19 +31,22 @@ public class HybridRetrievalService {
     private final EmbeddingService embeddingService;
     private final RerankService rerankService;
     private final QueryExpansionService expansionService;
+    private final VectorStore vectorStore;
 
     private final AtomicLong vectorParseFailures = new AtomicLong();
     private final AtomicLong vectorDimMismatches = new AtomicLong();
 
     public HybridRetrievalService(KnowledgeDocMapper docMapper, KnowledgeChunkMapper chunkMapper,
                                   KnowledgeFaqMapper faqMapper, EmbeddingService embeddingService,
-                                  RerankService rerankService, QueryExpansionService expansionService) {
+                                  RerankService rerankService, QueryExpansionService expansionService,
+                                  VectorStore vectorStore) {
         this.docMapper = docMapper;
         this.chunkMapper = chunkMapper;
         this.faqMapper = faqMapper;
         this.embeddingService = embeddingService;
         this.rerankService = rerankService;
         this.expansionService = expansionService;
+        this.vectorStore = vectorStore;
     }
 
     public record RetrieveResult(List<ScoredChunk> chunks, String intent, boolean needsRetrieval) {
@@ -66,7 +69,12 @@ public class HybridRetrievalService {
                         .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
         if (docs == null) return new ArrayList<>();
         if (principal != null && !principal.isBlank()) {
+            String tenant = principal.startsWith("tenant:") ? principal.substring(7) : null;
             docs.removeIf(d -> {
+                if (tenant != null && !tenant.isBlank()) {
+                    String t = d.getTenantId();
+                    if (t != null && !t.isBlank() && !t.equals(tenant)) return true;
+                }
                 String meta = d.getCustomMetadata();
                 return meta != null && meta.contains("\"acl:deny\"") && meta.contains(principal);
             });
@@ -182,23 +190,20 @@ public class HybridRetrievalService {
             return out;
         }
         float[] q = qVec.get(0);
+        Map<Long, String> embeddings = new HashMap<>();
         for (ScoredChunk c : corpus) {
             KnowledgeChunk kc = chunkById.get(c.getChunkId());
-            if (kc == null || kc.getEmbedding() == null || kc.getEmbedding().isBlank()) {
-                continue;
+            if (kc != null && kc.getEmbedding() != null && !kc.getEmbedding().isBlank()) {
+                embeddings.put(c.getChunkId(), kc.getEmbedding());
             }
-            float[] v = parseVec(kc.getEmbedding());
-            if (v.length == 0) {
-                vectorParseFailures.incrementAndGet();
-                continue;
-            }
-            if (v.length != q.length) {
-                vectorDimMismatches.incrementAndGet();
-                continue;
-            }
-            double score = cosine(q, v);
-            score = clamp01(score);
-            if (score >= cfg.effectiveVectorThreshold()) {
+        }
+        int expectedDim = com.u9.kb.rag.RagSettings.embeddingDim();
+        VectorStore.ScoreResult result = vectorStore.scores(q, embeddings, expectedDim);
+        vectorParseFailures.addAndGet(result.parseFailures());
+        vectorDimMismatches.addAndGet(result.dimMismatches());
+        for (ScoredChunk c : corpus) {
+            Double score = result.scores().get(c.getChunkId());
+            if (score != null && score >= cfg.effectiveVectorThreshold()) {
                 c.setVectorScore(score);
                 c.setScore(score);
                 out.add(c);
@@ -356,46 +361,4 @@ public class HybridRetrievalService {
         return copy;
     }
 
-    private double clamp01(double s) {
-        if (Double.isNaN(s)) {
-            return 0;
-        }
-        return Math.max(0, Math.min(1, s));
-    }
-
-    private float[] parseVec(String json) {
-        try {
-            String s = json.strip();
-            if (s.startsWith("[")) {
-                s = s.substring(1);
-            }
-            if (s.endsWith("]")) {
-                s = s.substring(0, s.length() - 1);
-            }
-            if (s.isBlank()) {
-                return new float[0];
-            }
-            String[] parts = s.split(",");
-            float[] v = new float[parts.length];
-            for (int i = 0; i < parts.length; i++) {
-                v[i] = Float.parseFloat(parts[i].strip());
-            }
-            return v;
-        } catch (Exception e) {
-            return new float[0];
-        }
-    }
-
-    private double cosine(float[] a, float[] b) {
-        double dot = 0, na = 0, nb = 0;
-        for (int i = 0; i < a.length; i++) {
-            dot += a[i] * b[i];
-            na += a[i] * a[i];
-            nb += b[i] * b[i];
-        }
-        if (na == 0 || nb == 0) {
-            return 0;
-        }
-        return dot / (Math.sqrt(na) * Math.sqrt(nb));
-    }
 }

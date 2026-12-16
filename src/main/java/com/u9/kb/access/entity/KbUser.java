@@ -15,4 +15,6 @@ public class KbUser extends BaseEntity {
     private String name;
 
     private Boolean enabled;
+
+    private String tenantId;
 }
