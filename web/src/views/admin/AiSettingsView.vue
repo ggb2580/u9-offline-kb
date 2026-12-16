@@ -19,7 +19,16 @@ const form = ref({
   rerankProvider: 'model',
   rerankModel: '',
   rerankBaseUrl: '',
-  rerankApiKey: ''
+  rerankApiKey: '',
+  aguiTimeoutSeconds: '300',
+  aiRetry: '1',
+  dailyTokenLimit: '0',
+  monthlyBudget: '0',
+  budgetAlertPercent: '80',
+  sessionKeepCount: '0',
+  fallbackModels: '',
+  auditEnabled: '0',
+  maskEnabled: '0'
 })
 
 const PRESETS = {
@@ -83,7 +92,16 @@ async function load() {
       rerankProvider: data.rerankProvider || 'model',
       rerankModel: data.rerankModel || '',
       rerankBaseUrl: data.rerankBaseUrl || '',
-      rerankApiKey: data.rerankApiKey || ''
+      rerankApiKey: data.rerankApiKey || '',
+      aguiTimeoutSeconds: data.aguiTimeoutSeconds || '300',
+      aiRetry: data.aiRetry || '1',
+      dailyTokenLimit: data.dailyTokenLimit || '0',
+      monthlyBudget: data.monthlyBudget || '0',
+      budgetAlertPercent: data.budgetAlertPercent || '80',
+      sessionKeepCount: data.sessionKeepCount || '0',
+      fallbackModels: data.fallbackModels || '',
+      auditEnabled: data.auditEnabled || '0',
+      maskEnabled: data.maskEnabled || '0'
     }
     dirty.value = false
   } catch (e) {
@@ -135,7 +153,16 @@ async function save() {
       rerankProvider: form.value.rerankProvider,
       rerankModel: form.value.rerankModel.trim(),
       rerankBaseUrl: form.value.rerankBaseUrl.trim(),
-      rerankApiKey: form.value.rerankApiKey.trim()
+      rerankApiKey: form.value.rerankApiKey.trim(),
+      aguiTimeoutSeconds: form.value.aguiTimeoutSeconds.trim(),
+      aiRetry: form.value.aiRetry.trim(),
+      dailyTokenLimit: form.value.dailyTokenLimit.trim(),
+      monthlyBudget: form.value.monthlyBudget.trim(),
+      budgetAlertPercent: form.value.budgetAlertPercent.trim(),
+      sessionKeepCount: form.value.sessionKeepCount.trim(),
+      fallbackModels: form.value.fallbackModels.trim(),
+      auditEnabled: form.value.auditEnabled,
+      maskEnabled: form.value.maskEnabled
     })
     dirty.value = false
     showToast('保存成功，配置已即时生效（无需重启）', 'success')
@@ -269,6 +296,53 @@ onMounted(load)
           <input type="password" v-model="form.rerankApiKey" @input="markDirty" placeholder="留空复用向量模型 API Key" autocomplete="new-password" />
         </div>
       </template>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">运行策略与成本控制</div>
+      <div class="sec-card-desc">控制单次请求超时、重试、每日用量上限与预算告警。0 表示不限制。每日 token 上限达到后前台问答会提示暂停；预算告警阈值用于用量统计页提示。</div>
+      <div class="sec-row">
+        <label>请求超时（秒）</label>
+        <input type="number" min="30" v-model="form.aguiTimeoutSeconds" @input="markDirty" />
+      </div>
+      <div class="sec-row">
+        <label>失败重试次数</label>
+        <input type="number" min="0" max="3" v-model="form.aiRetry" @input="markDirty" />
+      </div>
+      <div class="sec-row">
+        <label>每日 Token 上限</label>
+        <input type="number" min="0" v-model="form.dailyTokenLimit" @input="markDirty" placeholder="0 = 不限" />
+      </div>
+      <div class="sec-row">
+        <label>月度预算（元）</label>
+        <input type="number" min="0" step="0.01" v-model="form.monthlyBudget" @input="markDirty" placeholder="0 = 不设置" />
+      </div>
+      <div class="sec-row">
+        <label>预算告警阈值（%）</label>
+        <input type="number" min="1" max="100" v-model="form.budgetAlertPercent" @input="markDirty" />
+      </div>
+      <div class="sec-row">
+        <label>降级模型链</label>
+        <input type="text" v-model="form.fallbackModels" @input="markDirty" placeholder="逗号分隔,主模型失败时依次尝试" />
+      </div>
+      <div class="sec-row">
+        <label>会话保留条数</label>
+        <input type="number" min="0" v-model="form.sessionKeepCount" @input="markDirty" placeholder="0 = 全部保留" />
+      </div>
+      <div class="sec-row">
+        <label>请求审计</label>
+        <select v-model="form.auditEnabled" @change="markDirty">
+          <option value="0">关闭</option>
+          <option value="1">记录到操作日志</option>
+        </select>
+      </div>
+      <div class="sec-row">
+        <label>输入输出脱敏</label>
+        <select v-model="form.maskEnabled" @change="markDirty">
+          <option value="0">关闭</option>
+          <option value="1">开启（手机号/身份证脱敏）</option>
+        </select>
+      </div>
     </div>
 
     <div class="sec-actions">

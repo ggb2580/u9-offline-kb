@@ -17,6 +17,7 @@ import KnowledgeView from '../views/admin/KnowledgeView.vue'
 import ArticleImportView from '../views/admin/ArticleImportView.vue'
 import RagSettingsView from '../views/admin/RagSettingsView.vue'
 import FeedbackView from '../views/admin/FeedbackView.vue'
+import UsageView from '../views/admin/UsageView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -41,6 +42,7 @@ const routes = [
       { path: 'rag', name: 'admin-rag', component: RagSettingsView },
       { path: 'knowledge', name: 'admin-knowledge', component: KnowledgeView },
       { path: 'feedback', name: 'admin-feedback', component: FeedbackView },
+      { path: 'usage', name: 'admin-usage', component: UsageView },
       { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }

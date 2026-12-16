@@ -141,6 +141,11 @@ export const ragApi = {
   saveConfig: data => request.put('/rag/config', data)
 }
 
+export const usageApi = {
+  stats: () => request.get('/admin/usage/stats'),
+  balance: () => request.get('/admin/usage/balance')
+}
+
 export const knowledgeApi = {
   list: () => request.get('/knowledge'),
   get: id => request.get(`/knowledge/${id}`),

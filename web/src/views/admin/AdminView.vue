@@ -36,6 +36,7 @@ const menus = [
     { name: '反馈审核', path: '/admin/feedback' },
     { name: 'AI配置', path: '/admin/ai' },
     { name: 'RAG配置', path: '/admin/rag' },
+    { name: '用量统计', path: '/admin/usage' },
     { name: '组件设计', path: '/ui-design.html', external: true },
     { name: '操作日志', path: '/admin/logs' }
   ] }
@@ -60,6 +61,7 @@ const currentPage = computed(() => {
   if (route.path === '/admin/feedback') return '系统管理 / 反馈审核'
   if (route.path === '/admin/ai') return '系统管理 / AI配置'
   if (route.path === '/admin/rag') return '系统管理 / RAG配置'
+  if (route.path === '/admin/usage') return '系统管理 / 用量统计'
   for (const g of menus) {
     for (const item of g.children) {
       if (isActive(item)) return `${g.name} / ${item.name}`
