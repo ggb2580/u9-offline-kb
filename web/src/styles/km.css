@@ -27,8 +27,9 @@ button, input, select, textarea { font: inherit; color: #1f2937; }
 #channelMenu div { padding: 8px 10px; white-space: nowrap; border-radius: 6px; }
 #channelMenu div:hover { background: #f2f5fc; color: #2f49b3; }
 #topRight { margin-left: auto; display: flex; align-items: center; gap: 14px; padding-right: 8px; }
-#topRight span { display: inline-flex; align-items: center; gap: 7px; color: #475569; font-weight: 600; font-size: 13px; }
-#topRight span::before { content: ''; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #dbe4ff, #c7d2fe); border: 1px solid #d9e2fb; }
+#topRight .admin-user { display: inline-flex; align-items: center; gap: 9px; color: #475569; font-weight: 600; font-size: 13px; }
+#topRight .admin-avatar { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px solid #fff; box-shadow: 0 0 0 1px #d9e2fb, 0 2px 6px rgba(59,91,219,.16); background: #dce8ff; }
+#topRight .admin-avatar svg { display: block; }
 #topRight a { color: #64748b; font-weight: 600; font-size: 13px; padding: 7px 15px; border: 1px solid #e2e8f2; border-radius: 999px; transition: all .18s; }
 #topRight a:hover { color: #2f49b3; border-color: #c7d3f0; background: #f2f5fc; transform: translateY(-1px); }
 .ai-entry { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1px solid #d9e2fb; background: #eef2ff; color: #3b5bdb; border-radius: 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }

@@ -104,7 +104,27 @@ function goFront() {
       <span class="brand">知识库管理后台</span>
       <a v-for="n in topNav" :key="n.key" class="navlink" :class="{ on: currentTop === n.key }" @click="router.push(n.path)">{{ n.label }}</a>
       <div id="topRight">
-        <span>管理员</span>
+        <span class="admin-user">
+          <span class="admin-avatar">
+            <svg viewBox="0 0 40 40" width="30" height="30" xmlns="http://www.w3.org/2000/svg">
+              <defs><clipPath id="avatarClip"><circle cx="20" cy="20" r="20"/></clipPath></defs>
+              <g clip-path="url(#avatarClip)">
+                <rect width="40" height="40" fill="#dce8ff"/>
+                <path d="M4 40c0-8 7.2-13 16-13s16 5 16 13z" fill="#3b5bdb"/>
+                <path d="M15 24h10v8c0 2-2.2 3-5 3s-5-1-5-3z" fill="#f6c9a8"/>
+                <ellipse cx="20" cy="17" rx="10" ry="10.5" fill="#ffdab9"/>
+                <path d="M10 16c0-7 4.2-11 10-11s10 4 10 11c0-3-2-5-4-5.5-2 2-10 2.5-13 0.5-1.6 1.2-3 2.8-3 5z" fill="#334155"/>
+                <circle cx="16" cy="17" r="1.25" fill="#334155"/>
+                <circle cx="24" cy="17" r="1.25" fill="#334155"/>
+                <path d="M17 21.5c1.6 1.6 4.4 1.6 6 0" fill="none" stroke="#c2603f" stroke-width="1.3" stroke-linecap="round"/>
+                <circle cx="13.3" cy="20" r="1.7" fill="#ff9e9e" opacity=".5"/>
+                <circle cx="26.7" cy="20" r="1.7" fill="#ff9e9e" opacity=".5"/>
+                <path d="M20 25l-2 2 4 0z" fill="#2f49b3" opacity=".35"/>
+              </g>
+            </svg>
+          </span>
+          <span class="admin-name">管理员</span>
+        </span>
         <a @click="goFront">返回前台</a>
       </div>
     </div>
