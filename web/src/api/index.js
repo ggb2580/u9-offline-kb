@@ -186,7 +186,7 @@ export async function fetchPreviewBlob(path, params = {}) {
   if (res && res.type && res.type.indexOf('application/json') >= 0) {
     const msg = await new Blob([res]).text()
     let code = 401
-    try { code = JSON.parse(msg).code || 401 } catch (e) { /* keep 401 */ }
+    try { code = JSON.parse(msg).code || 401 } catch (e) { code = 401 }
     if (code === 401) {
       clearToken()
       if (window.location.pathname !== '/login') window.location.href = '/login'
