@@ -27,6 +27,12 @@ const mainClosed = ref(false)
 const pendingNavTarget = ref(null)
 const articleViewMode = ref('SINGLE')
 const activeArticleId = ref(null)
+const contentScroll = ref(null)
+const showBackTop = ref(false)
+const articleOutline = ref([])
+const outlineOpen = ref(true)
+const outlineHover = ref(false)
+const outlineVisible = computed(() => articleOutline.value.length > 0)
 
 const navLinks = [
   { label: '基本操作', keyword: '用户操作' },
@@ -96,12 +102,24 @@ const dirGroups = computed(() => {
   const groups = {}
   const order = []
   for (const a of articles.value) {
-    const name = String(a.keywords || '').split('>').pop()?.trim() || categoryName.value[a.categoryId] || '未分类'
+    const parts = String(a.keywords || '').split('>').map(s => s.trim()).filter(Boolean)
+    let name
+    if (parts.length >= 2) {
+      name = parts[parts.length - 2]
+    } else {
+      name = categoryName.value[a.categoryId] || '未分类'
+    }
     if (!groups[name]) { groups[name] = []; order.push(name) }
     groups[name].push(a)
   }
   return order.map(name => ({ name, articles: groups[name] }))
 })
+
+const collapsedGroups = ref({})
+function toggleDirGroup(name) {
+  collapsedGroups.value[name] = !collapsedGroups.value[name]
+}
+function dirGroupCount(g) { return g.articles.length }
 
 const activeParentName = computed(() => {
   if (!activeCategory.value) return ''
@@ -162,6 +180,7 @@ async function loadArticles() {
     articles.value = res.records
     activeArticleId.value = null
     searched.value = false
+    articleOutline.value = []
   } catch (e) {
     showToast(e.message)
     articles.value = []
@@ -185,10 +204,12 @@ function onSelectAll() {
 function openArticle(id) {
   activeArticleId.value = id
   nextTick(() => scrollToArticle(id))
+  buildOutline()
 }
 
 function backToList() {
   activeArticleId.value = null
+  articleOutline.value = []
 }
 
 function stepArticle(delta) {
@@ -228,10 +249,49 @@ async function doSearch() {
   }
 }
 
+function scrollContentTop() {
+  const box = contentScroll.value
+  if (box) box.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function onContentScroll() {
+  const box = contentScroll.value
+  showBackTop.value = !!box && box.scrollTop > 300
+}
+
+function buildOutline() {
+  articleOutline.value = []
+  nextTick(() => {
+    const box = contentScroll.value
+    if (!box) return
+    const host = box.querySelector('.article-nav')?.parentElement || box
+    const heads = [...host.querySelectorAll('.content h1, .content h2, .content h3, .content h4, .content h5, .content h6')]
+    articleOutline.value = heads.map((h, i) => {
+      const id = 'outline-h-' + i
+      h.id = id
+      return { id, level: Number(h.tagName.slice(1)), text: (h.textContent || '').trim() || '无标题' }
+    })
+  })
+}
+
+function jumpToHeading(id) {
+  const box = contentScroll.value
+  const node = box && box.querySelector('#' + id)
+  if (box && node) {
+    const top = node.offsetTop - box.offsetTop - 12
+    box.scrollTo({ top, behavior: 'smooth' })
+  }
+}
+
+function toggleOutline() {
+  outlineOpen.value = !outlineOpen.value
+  outlineHover.value = false
+}
+
 function scrollToArticle(id) {
+  scrollContentTop()
   const node = document.getElementById('a_' + id)
   if (node) {
-    node.scrollIntoView({ behavior: 'smooth', block: 'start' })
     node.style.background = '#fff6c8'
     setTimeout(() => { node.style.background = '' }, 1400)
   }
@@ -334,16 +394,22 @@ watch(() => store.channelKey, async () => {
       </div>
 
       <div id="midPanel" class="panel" :style="westCollapsed ? { marginLeft: '0' } : {}">
-        <div class="phead">知识库<span class="x" @click="centerClosed = true">×</span></div>
         <div class="phead">目录<span class="x" @click="centerClosed = true">×</span></div>
         <div class="pbody" v-show="!centerClosed">
           <SkeletonList v-if="booting" :rows="6" />
           <div v-else-if="!dirGroups.length" class="empty">暂无目录</div>
-          <div v-for="g in dirGroups" :key="g.name" v-show="!booting">
-            <div class="row"><span class="tw">−</span><span class="ico folder"></span><span>{{ g.name }}</span></div>
-            <div class="children">
-              <div v-for="a in g.articles" :key="a.id" class="row" :class="{ active: activeArticleId === a.id }" @click="openArticle(a.id)">
-                <span class="tw empty"></span><span class="ico doc"></span><span v-html="highlight(a.title)"></span>
+          <div v-for="g in dirGroups" :key="g.name" v-show="!booting" class="dir-group">
+            <div class="dir-group-head" :title="g.name" @click="toggleDirGroup(g.name)">
+              <span class="dir-caret" :class="{ collapsed: collapsedGroups[g.name] }">▾</span>
+              <span class="ico folder"></span>
+              <span class="dir-group-name">{{ g.name }}</span>
+              <span class="dir-group-count">{{ g.articles.length }}</span>
+            </div>
+            <div class="children" v-show="!collapsedGroups[g.name]">
+              <div v-for="a in g.articles" :key="a.id" class="row dir-item"
+                   :class="{ active: activeArticleId === a.id }" :title="a.title" @click="openArticle(a.id)">
+                <span class="ico doc"></span>
+                <span class="dir-item-name" v-html="highlight(a.title)"></span>
               </div>
             </div>
           </div>
@@ -354,7 +420,7 @@ watch(() => store.channelKey, async () => {
         <div class="phead">
           {{ channelLabel }}：{{ activeParentName || '知识库' }}：{{ activeCategory?.name || '' }}<span class="x" @click="mainClosed = true">×</span>
         </div>
-        <div class="pbody" v-show="!mainClosed">
+        <div class="pbody" v-show="!mainClosed" ref="contentScroll" @scroll.passive="onContentScroll">
           <div id="crumb">
             当前频道：<b>{{ channelLabel }}</b>　栏目：<b>{{ activeCategory?.name || '全部' }}</b><span v-if="!booting">　文章 {{ articles.length }} / {{ articles.length }} 篇</span><span v-if="searched">　搜索：<b>{{ keyword }}</b></span>
           </div>
@@ -391,6 +457,24 @@ watch(() => store.channelKey, async () => {
                 <div class="Desc"><span v-html="highlight(a.keywords || '')"></span> : <a :href="a.sourceUrl" target="_blank" v-html="highlight((a.sourceUrl || '').split('/').pop())"></a><br><span v-html="highlight(a.summary || '')"></span></div>
                 <div class="content" v-html="highlight(a.content || '')"></div>
               </div>
+            </div>
+          </div>
+          <button v-if="showBackTop" class="kb-backtop" title="回到顶部" @click="scrollContentTop">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span>顶部</span>
+          </button>
+          <div v-if="outlineVisible && activeArticle && articleViewMode === 'SINGLE'"
+               class="kb-outline" :class="{ closed: !outlineOpen, peek: !outlineOpen && outlineHover }"
+               @mouseenter="outlineHover = true" @mouseleave="outlineHover = false">
+            <div class="kb-outline-head">
+              <span>目录</span>
+              <button class="kb-outline-eye" :title="outlineOpen ? '关闭目录' : '显示目录'" @click="toggleOutline">
+                <svg v-if="outlineOpen" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
+                <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <div class="kb-outline-list">
+              <button v-for="h in articleOutline" :key="h.id" class="kb-outline-item" :class="'lvl-' + Math.min(h.level, 4)" :title="h.text" @click="jumpToHeading(h.id)">{{ h.text }}</button>
             </div>
           </div>
         </div>
