@@ -3,7 +3,7 @@ import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
 import { feedbackApi, chatFileApi, chatSessionApi, fetchPreviewBlob, revokePreviewBlob } from '../api'
-import { approvalApi } from '../api'
+import { approvalApi, agentApi } from '../api'
 import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
@@ -38,6 +38,17 @@ const approvalBusy = ref(false)
 const modeTip = ref('正在连接智能体服务…')
 const embeddingDegraded = ref(false)
 
+const toolCatalog = ref([])
+const showToolPanel = ref(false)
+const collapsedSteps = ref({})
+function toggleStep(msgId, stepId) {
+  const key = msgId + ':' + stepId
+  collapsedSteps.value = { ...collapsedSteps.value, [key]: !collapsedSteps.value[key] }
+}
+async function loadTools() {
+  try { toolCatalog.value = await agentApi.tools() || [] } catch (e) { toolCatalog.value = [] }
+}
+
 const quickQuestions = [
   '采购订单的流程是怎样的？',
   '怎么查询统计报表？',
@@ -55,8 +66,14 @@ const sessionTime = (s) => {
 }
 const sortedSessions = computed(() => sessions.value.slice().sort((a, b) => sessionTime(b) - sessionTime(a)))
 const SIDE_LIMIT = 6
-const visibleSessions = computed(() => showAllSessions.value ? sortedSessions.value : sortedSessions.value.slice(0, SIDE_LIMIT))
-const hiddenCount = computed(() => Math.max(0, sortedSessions.value.length - SIDE_LIMIT))
+const sessionQuery = ref('')
+const filteredSessions = computed(() => {
+  const kw = sessionQuery.value.trim().toLowerCase()
+  if (!kw) return sortedSessions.value
+  return sortedSessions.value.filter(s => (s.title || '').toLowerCase().includes(kw))
+})
+const visibleSessions = computed(() => showAllSessions.value ? filteredSessions.value : filteredSessions.value.slice(0, SIDE_LIMIT))
+const hiddenCount = computed(() => Math.max(0, filteredSessions.value.length - SIDE_LIMIT))
 
 function timeAgo(ts) {
   const diff = Date.now() - Number(ts || 0)
@@ -221,11 +238,38 @@ function titleFrom(text) {
   return t.length > 18 ? t.slice(0, 18) + '…' : t
 }
 
+const slashCommands = [
+  { cmd: '/kb', label: '知识库检索', desc: '在我的知识库里查资料', text: '帮我在知识库中查找：' },
+  { cmd: '/calc', label: '数学计算', desc: '算数/公式', text: '帮我计算：' },
+  { cmd: '/chart', label: '数据图表', desc: '用图表展示数据', text: '用图表展示以下数据：' },
+  { cmd: '/file', label: '文件操作', desc: '读写/列出 upload 文件', text: '帮我列出 upload 目录下的文件' },
+  { cmd: '/web', label: '联网搜索', desc: '搜索外部信息', text: '帮我搜索：' },
+  { cmd: '/tool', label: '查看工具', desc: '打开工具目录', text: '' }
+]
+const slashOpen = ref(false)
+const slashMatches = computed(() => {
+  const v = input.value.trim()
+  if (!v.startsWith('/')) return []
+  return slashCommands.filter(c => c.cmd.startsWith(v.toLowerCase()))
+})
+function onSlashSelect(c) {
+  if (c.cmd === '/tool') { showToolPanel.value = true; input.value = ''; slashOpen.value = false; return }
+  input.value = c.text
+  slashOpen.value = false
+  nextTick(() => inputEl.value && inputEl.value.focus())
+}
+function onInputChange() {
+  slashOpen.value = input.value.trim().startsWith('/')
+}
+
 function onKeydown(event) {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault()
+    onInputChange()
+    if (slashOpen.value && slashMatches.value.length) return
     send()
   }
+  if (event.key === 'Escape') { slashOpen.value = false }
 }
 
 function fileKind(name) {
@@ -415,12 +459,15 @@ async function streamAnswer(session, history, queryText, approvedApprovalId) {
   markGenerating(session.id)
   let answerId = null
   let answer = ''
+  let runId = null
   try {
     for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), controller.signal, session.id, approvedApprovalId)) {
-      if (evt.type === 'TEXT_MESSAGE_START') {
+      if (evt.type === 'RUN_STARTED') {
+        runId = evt.runId || null
+      } else if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
-        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now(), sources: [], toolSteps: [] })
+        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now(), sources: [], toolSteps: [], runId: runId })
       } else if (evt.type === 'TOOL_CALL_START') {
         if (answerId) {
           const msg = session.messages.find(m => m.id === answerId)
@@ -814,6 +861,7 @@ onMounted(async () => {
       <span class="ai-sub">基于知识库的智能问答</span>
       <span class="ai-spacer"></span>
       <span v-if="embeddingDegraded" class="ai-degraded" title="语义检索已降级为关键词检索">检索降级</span>
+      <button class="ai-toolpanel-toggle" :class="{ on: showToolPanel }" @click="showToolPanel = !showToolPanel" title="查看当前可用工具">工具 {{ toolCatalog.length }}</button>
       <span class="ai-mode">{{ modeLabel }}</span>
     </header>
 
@@ -825,6 +873,7 @@ onMounted(async () => {
           <button class="ai-side-fold" @click="toggleSide" title="收起侧栏">‹</button>
         </div>
         <button class="ai-new" @click="newSession"><span class="ai-new-plus">＋</span> 新建会话</button>
+        <div class="ai-side-search"><input v-model="sessionQuery" placeholder="搜索会话…" /></div>
         <div class="ai-side-label">历史会话</div>
         <div class="ai-session-list">
           <div v-for="s in visibleSessions" :key="s.id" class="ai-session" :class="{ active: s.id === currentId }" @click="switchSession(s.id)">
@@ -857,14 +906,33 @@ onMounted(async () => {
         </div>
       </aside>
 
+      <div v-if="showToolPanel" class="ai-toolpanel-mask" @click.self="showToolPanel = false">
+        <div class="ai-toolpanel">
+          <div class="ai-toolpanel-h"><span>当前可用工具（{{ toolCatalog.length }}）</span><button @click="showToolPanel = false">✕</button></div>
+          <div class="ai-toolpanel-list">
+            <div v-for="t in toolCatalog" :key="t.name" class="ai-toolpanel-item">
+              <span class="ai-tp-cat">{{ t.category }}</span>
+              <span class="ai-tp-name">{{ t.name }}</span>
+              <div class="ai-tp-desc">{{ t.description }}</div>
+            </div>
+            <div v-if="!toolCatalog.length" class="ai-toolpanel-empty">暂无可用工具（请在后台 AI 配置中开启 Agent 工具循环）</div>
+          </div>
+        </div>
+      </div>
+
       <main class="ai-main">
         <div class="ai-messages" ref="messageList">
           <div v-if="!hasMessages" class="ai-welcome">
             <div class="ai-logo">AI</div>
             <h2>有什么可以帮你？</h2>
-            <p>你可以问我知识库里的操作流程、报表查询、常见问题等</p>
-            <div class="ai-quick">
-              <button v-for="q in quickQuestions" :key="q" @click="send(q)">{{ q }}</button>
+            <p>我能检索知识库、联网、读写文件、执行命令、做计算，还能按需输出 30 种数据图表。</p>
+            <div class="ai-welcome-cats">
+              <button class="ai-welcome-cat" @click="send('采购订单的流程是怎样的？')"><span class="ai-wc-ic">📚</span><span class="ai-wc-t">知识库问答</span><span class="ai-wc-d">查操作流程/制度</span></button>
+              <button class="ai-welcome-cat" @click="send('计算 (1284*3+56)/2 等于多少')"><span class="ai-wc-ic">🧮</span><span class="ai-wc-t">计算与日期</span><span class="ai-wc-d">算数/日期差</span></button>
+              <button class="ai-welcome-cat" @click="send('列出 upload 目录下的文件')"><span class="ai-wc-ic">📁</span><span class="ai-wc-t">文件操作</span><span class="ai-wc-d">读写/搜索/删除</span></button>
+              <button class="ai-welcome-cat" @click="send('用仪表盘、漏斗图、雷达图、排行榜给我展示一组示例数据')"><span class="ai-wc-ic">📊</span><span class="ai-wc-t">数据图表</span><span class="ai-wc-d">30 种组件</span></button>
+              <button class="ai-welcome-cat" @click="send('用终端执行 ls 查看当前目录')"><span class="ai-wc-ic">⌨️</span><span class="ai-wc-t">终端命令</span><span class="ai-wc-d">沙箱执行</span></button>
+              <button class="ai-welcome-cat" @click="send('搜索一下最新的行业新闻')"><span class="ai-wc-ic">🌐</span><span class="ai-wc-t">联网检索</span><span class="ai-wc-d">搜索/抓取</span></button>
             </div>
           </div>
 
@@ -897,12 +965,15 @@ onMounted(async () => {
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.6-2.6a5 5 0 0 1-6.9 6.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a5 5 0 0 1 6.9-6.9z"/></svg>
                   </span>
                   <div class="ai-tool-body">
-                    <div class="ai-tool-line">
+                    <div class="ai-tool-line" @click="toggleStep(m.id, step.id)" style="cursor:pointer">
                       <span class="ai-tool-name">{{ step.name }}</span>
+                      <span class="ai-tool-caret">{{ collapsedSteps[m.id + ':' + step.id] ? '▸' : '▾' }}</span>
                       <span class="ai-tool-state">{{ step.status === 'running' ? '调用中' : (step.status === 'done' ? '已完成' : '失败') }}</span>
                     </div>
-                    <div class="ai-tool-args">{{ step.args }}</div>
-                    <div v-if="step.status !== 'running' && step.result" class="ai-tool-result">{{ step.result }}</div>
+                    <div v-show="!collapsedSteps[m.id + ':' + step.id]" class="ai-tool-detail">
+                      <div class="ai-tool-args">{{ step.args }}</div>
+                      <div v-if="step.status !== 'running' && step.result" class="ai-tool-result">{{ step.result }}</div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -981,7 +1052,15 @@ onMounted(async () => {
                 :disabled="generating"
                 rows="2"
                 @keydown="onKeydown"
+                @input="onInputChange"
               ></textarea>
+              <div v-if="slashOpen && slashMatches.length" class="ai-slash-menu">
+                <div class="ai-slash-item" v-for="c in slashMatches" :key="c.cmd" @click="onSlashSelect(c)">
+                  <span class="ai-slash-cmd">{{ c.cmd }}</span>
+                  <span class="ai-slash-label">{{ c.label }}</span>
+                  <span class="ai-slash-desc">{{ c.desc }}</span>
+                </div>
+              </div>
             </div>
             <button v-if="generating" class="ai-stop" @click="stop">停止</button>
             <button v-else class="ai-send" @click="send()" :disabled="!input.trim() && !attachments.length">发送</button>

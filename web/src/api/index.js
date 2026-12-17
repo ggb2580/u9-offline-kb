@@ -1,4 +1,4 @@
-import axios from 'axios'
+﻿import axios from 'axios'
 
 const TOKEN_KEY = 'kb_admin_token'
 
@@ -150,6 +150,12 @@ export const aiApi = {
   mcpStatus: () => request.get('/ai/mcp/status'),
   mcpPresets: () => request.get('/ai/mcp/presets'),
   mcpReconnect: () => request.post('/ai/mcp/reconnect', null)
+}
+
+export const agentApi = {
+  tools: () => request.get('/ai/tools'),
+  runs: (sessionId, limit = 20) => request.get('/ai/runs', { params: { sessionId, limit } }),
+  runDetail: runId => request.get('/ai/runs/' + encodeURIComponent(runId))
 }
 
 export const ragApi = {

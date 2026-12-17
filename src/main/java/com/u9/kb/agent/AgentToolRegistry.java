@@ -35,6 +35,11 @@ public class AgentToolRegistry {
         }
     }
 
+    public List<AgentTool> all() {
+        refreshMcpTools();
+        return new ArrayList<>(tools.values());
+    }
+
     public AgentTool get(String name) {
         refreshMcpTools();
         return tools.get(name);
