@@ -346,3 +346,20 @@ CREATE TABLE IF NOT EXISTS kb_chat_message (
     deleted       INT          DEFAULT 0
 );
 CREATE INDEX idx_chat_message_session ON kb_chat_message(session_id, sort_no, deleted);
+
+CREATE TABLE IF NOT EXISTS kb_admin_user (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    username      VARCHAR(64)  NOT NULL,
+    password_hash VARCHAR(128) NOT NULL,
+    salt          VARCHAR(64)  NOT NULL,
+    real_name     VARCHAR(100),
+    role          VARCHAR(24)  NOT NULL DEFAULT 'READONLY',
+    enabled       BOOLEAN      DEFAULT TRUE,
+    builtin       BOOLEAN      DEFAULT FALSE,
+    last_login_at DATETIME,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0,
+    CONSTRAINT uk_admin_user UNIQUE (username)
+);
+CREATE INDEX idx_admin_user_role ON kb_admin_user(role, deleted);

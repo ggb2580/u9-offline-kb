@@ -23,6 +23,7 @@ async function login() {
   try {
     const result = await authApi.login({ username: username.value.trim(), password: password.value })
     setToken(result.token)
+    try { localStorage.setItem('kb_admin_role', result.role || '') } catch (e) { void e }
     router.replace('/admin')
   } catch (e) {
     error.value = e.message || '登录失败'

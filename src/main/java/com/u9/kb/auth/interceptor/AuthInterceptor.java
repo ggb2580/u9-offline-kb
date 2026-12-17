@@ -40,7 +40,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     private boolean isPublic(String path, String method) {
-        if (path.equals("/api/auth/login") || path.equals("/api/health")) {
+        if (path.equals("/api/auth/login") || path.equals("/api/auth/admin-login") || path.equals("/api/health")) {
             return true;
         }
         if (path.equals("/api/access/landing")

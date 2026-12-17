@@ -1,13 +1,22 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { scheduleToast } from '../../utils/toast'
 import { useRouter, useRoute } from 'vue-router'
+import { authApi } from '../../api'
 
 const router = useRouter()
 const route = useRoute()
 const navCollapsed = ref(false)
 const expanded = ref({ 0: true, 1: true, 2: true, 3: true })
 const toast = ref(null)
+const me = ref({ username: '', role: '' })
+
+const roleNames = { SUPER_ADMIN: '超级管理员', ADMIN: '管理员', EDITOR: '编辑', VIEWER: '只读' }
+const canManage = computed(() => ['SUPER_ADMIN', 'ADMIN'].includes(me.value.role))
+
+onMounted(async () => {
+  try { me.value = await authApi.me() || me.value } catch (e) { void e }
+})
 
 const topNav = [
   { key: 'article', label: '内容管理', path: '/admin/articles' },
@@ -30,6 +39,7 @@ const menus = [
   ] },
   { name: '系统管理', children: [
     { name: '用户管理', path: '/admin/users' },
+    { name: '管理员与权限', path: '/admin/accounts', superOnly: true },
     { name: '权限授权', path: '/admin/grants' },
     { name: '安全配置', path: '/admin/security' },
     { name: '知识文档', path: '/admin/knowledge' },
@@ -125,7 +135,8 @@ function goFront() {
               </g>
             </svg>
           </span>
-          <span class="admin-name">管理员</span>
+          <span class="admin-name">{{ me.username || '管理员' }}</span>
+          <span class="admin-role" v-if="me.role">{{ roleNames[me.role] || me.role }}</span>
         </span>
         <a @click="goFront">返回前台</a>
       </div>
@@ -142,7 +153,7 @@ function goFront() {
               <span>{{ g.name }}</span>
             </div>
             <div v-if="expanded[i] !== false" class="children">
-              <div v-for="item in g.children" :key="item.name" class="row" :class="{ active: isActive(item) }" @click="go(item)">
+              <div v-for="item in g.children" :key="item.name" v-show="!item.superOnly || canManage" class="row" :class="{ active: isActive(item) }" @click="go(item)">
                 <span class="tw empty"></span>
                 <span class="ico doc"></span>
                 <span>{{ item.name }}</span>

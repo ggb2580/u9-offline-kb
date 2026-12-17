@@ -64,8 +64,20 @@ export const healthApi = {
 }
 
 export const authApi = {
-  login: data => request.post('/auth/login', data),
-  logout: () => request.post('/auth/logout')
+  login: data => request.post('/auth/admin-login', data),
+  logout: () => request.post('/auth/logout'),
+  me: () => request.get('/auth/me')
+}
+
+export const adminAccountApi = {
+  list: () => request.get('/admin/accounts'),
+  create: data => request.post('/admin/accounts', data),
+  update: (id, data) => request.put(`/admin/accounts/${id}`, data),
+  changePassword: (id, data) => request.put(`/admin/accounts/${id}/password`, data),
+  remove: id => request.delete(`/admin/accounts/${id}`),
+  roles: () => request.get('/admin/roles'),
+  sessions: () => request.get('/admin/sessions'),
+  revokeSession: data => request.delete('/admin/sessions', { data })
 }
 
 export const categoryApi = {
