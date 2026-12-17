@@ -47,9 +47,9 @@ public class WebConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
         String root = "file:" + dir.toString().replace("\\", "/") + "/";
+        // 知识库原始文件与渲染页不再作为静态资源直接暴露，必须走 /api/files/preview 鉴权接口；
+        // 只有明确面向公开的站点图片才允许直接静态访问。
         registry.addResourceHandler(baseUrl + "/kbimg/**").addResourceLocations(root + "kbimg/");
-        registry.addResourceHandler(baseUrl + "/kbrender/**").addResourceLocations(root + "kbrender/");
-        registry.addResourceHandler(baseUrl + "/kbraw/**").addResourceLocations(root + "kbraw/");
     }
 
     @Override

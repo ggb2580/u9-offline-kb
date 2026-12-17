@@ -147,7 +147,13 @@ public class SecuritySettingService {
         result.put("trustProxy", String.valueOf(getBool("trustProxy", false)));
         result.put("authUsername", get("authUsername", "admin"));
         result.put("articleViewMode", get("articleViewMode", "SINGLE"));
+        result.put("weakCredentials", String.valueOf(isWeakCredentials()));
         return result;
+    }
+
+    public boolean isWeakCredentials() {
+        String pwd = get("authPassword", "");
+        return pwd == null || pwd.isBlank() || "admin123".equals(pwd) || "admin".equals(pwd);
     }
 
     private byte[] secretKey() {

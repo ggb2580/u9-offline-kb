@@ -28,10 +28,6 @@ public class RolePolicy {
         if (lv == 0) {
             return false;
         }
-        boolean write = !"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method) && !"OPTIONS".equalsIgnoreCase(method);
-        if (!write) {
-            return true;
-        }
         if (path.startsWith("/api/admin/accounts")
                 || path.startsWith("/api/admin/sessions")) {
             return lv >= level(SUPER_ADMIN);
@@ -51,6 +47,7 @@ public class RolePolicy {
                 || path.startsWith("/api/files/preview")) {
             return lv >= level(EDITOR);
         }
+        // 其他管理类接口，读需 EDITOR，写需 EDITOR 以上（VIEWER 不能写）
         return lv >= level(EDITOR);
     }
 }

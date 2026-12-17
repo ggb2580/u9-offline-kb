@@ -24,11 +24,11 @@ public class AdminRoleInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
         String method = request.getMethod();
-        if ("OPTIONS".equalsIgnoreCase(method) || "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)) {
+        if ("OPTIONS".equalsIgnoreCase(method)) {
             return true;
         }
         String path = request.getRequestURI();
-        if (!isManagedWrite(path)) {
+        if (!isManaged(path)) {
             return true;
         }
         String token = TokenService.fromHeader(request.getHeader("Authorization"));
@@ -46,7 +46,7 @@ public class AdminRoleInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    private boolean isManagedWrite(String path) {
+    private boolean isManaged(String path) {
         return path.startsWith("/api/admin/")
                 || path.startsWith("/api/security/settings")
                 || path.startsWith("/api/ai/config")
