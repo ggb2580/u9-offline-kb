@@ -466,3 +466,34 @@ CREATE TABLE IF NOT EXISTS kb_ai_scheduled_task (
     updated_at   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_ai_scheduled_next ON kb_ai_scheduled_task(enabled, next_run_at);
+
+CREATE TABLE IF NOT EXISTS kb_ai_eval_case (
+    id                 VARCHAR(64)  PRIMARY KEY,
+    name               VARCHAR(255),
+    question           TEXT,
+    expected_keywords  VARCHAR(1024),
+    forbidden_keywords VARCHAR(1024),
+    expected_tool      VARCHAR(128),
+    category           VARCHAR(64),
+    enabled            INT          DEFAULT 1,
+    created_at         DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS kb_ai_eval_result (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    batch_id      VARCHAR(64)  NOT NULL,
+    case_id       VARCHAR(64),
+    case_name     VARCHAR(255),
+    question      TEXT,
+    answer        MEDIUMTEXT,
+    passed        BOOLEAN      DEFAULT FALSE,
+    hit_keywords  VARCHAR(1024),
+    miss_keywords VARCHAR(1024),
+    tools_used    VARCHAR(1024),
+    tool_matched  BOOLEAN,
+    elapsed_ms    BIGINT,
+    error         VARCHAR(1024),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_eval_result_batch ON kb_ai_eval_result(batch_id);

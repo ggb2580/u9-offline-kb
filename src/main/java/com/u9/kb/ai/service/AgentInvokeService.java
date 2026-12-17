@@ -37,7 +37,25 @@ public class AgentInvokeService {
     /**
      * 执行一次非流式 Agent 调用，返回最终文本。
      */
+    public static final class InvokeResult {
+        public final String answer;
+        public final java.util.List<String> toolsUsed;
+        public InvokeResult(String answer, java.util.List<String> toolsUsed) {
+            this.answer = answer; this.toolsUsed = toolsUsed;
+        }
+    }
+
+    public InvokeResult invokeWithTools(String prompt, String principal) {
+        java.util.List<String> used = new java.util.ArrayList<>();
+        String answer = invokeInternal(prompt, principal, used);
+        return new InvokeResult(answer, used);
+    }
+
     public String invoke(String prompt, String principal) {
+        return invokeInternal(prompt, principal, new java.util.ArrayList<>());
+    }
+
+    private String invokeInternal(String prompt, String principal, java.util.List<String> toolsUsed) {
         String apiKey = configService.get("aiApiKey", "");
         if (apiKey == null || apiKey.isBlank()) {
             return "[Agent 未配置 API Key]";
@@ -108,6 +126,7 @@ public class AgentInvokeService {
                             if (an != null && an.isObject()) parsed = objectMapper.convertValue(an, Map.class);
                         } catch (Exception ignore) {
                         }
+                        if (name != null && !name.isBlank()) toolsUsed.add(name);
                         AgentTool.Result r;
                         try {
                             r = agentToolRegistry.invoke(name, parsed, new AgentTool.ToolContext("scheduled", principal));
