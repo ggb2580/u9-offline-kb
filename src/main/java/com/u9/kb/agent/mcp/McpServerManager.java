@@ -27,6 +27,7 @@ public class McpServerManager {
     private final AiConfigService configService;
     private final List<McpClient> clients = new ArrayList<>();
     private final List<AgentTool> tools = new ArrayList<>();
+    private final List<Map<String, Object>> serverStates = new ArrayList<>();
 
     public McpServerManager(AiConfigService configService) {
         this.configService = configService;
@@ -52,7 +53,20 @@ public class McpServerManager {
                 connectOne(trimmed);
             } catch (Exception e) {
                 log.warn("connect MCP server failed: {} -> {}", trimmed, e.getMessage());
+                recordFailed(trimmed, e.getMessage());
             }
+        }
+    }
+
+    private void recordFailed(String json, String err) {
+        try {
+            Map<String, Object> def = new tools.jackson.databind.ObjectMapper().readValue(json, Map.class);
+            Map<String, Object> st = new LinkedHashMap<>();
+            st.put("name", String.valueOf(def.getOrDefault("name", "mcp")));
+            st.put("ok", false);
+            st.put("error", err);
+            serverStates.add(st);
+        } catch (Exception ignore) {
         }
     }
 
@@ -92,6 +106,11 @@ public class McpServerManager {
                     ? (Map<String, Object>) m : Map.of();
             tools.add(new McpToolProxy(name, toolName, desc, schema, client));
         }
+        Map<String, Object> st = new LinkedHashMap<>();
+        st.put("name", name);
+        st.put("ok", true);
+        st.put("tools", toolDefs.size());
+        serverStates.add(st);
         log.info("MCP server [{}] connected, {} tools", name, toolDefs.size());
     }
 
@@ -105,6 +124,7 @@ public class McpServerManager {
         }
         clients.clear();
         tools.clear();
+        serverStates.clear();
     }
 
     public List<AgentTool> tools() {
@@ -115,5 +135,41 @@ public class McpServerManager {
         List<String> names = new ArrayList<>();
         for (McpClient c : clients) names.add(c.serverName());
         return names;
+    }
+
+    /** 当前 MCP 连接状态（供后台展示/排查） */
+    public List<Map<String, Object>> status() {
+        return new ArrayList<>(serverStates);
+    }
+
+    /**
+     * 内置常用 MCP 服务器预设（用户可一键填入 ai 配置的 mcpServers）。
+     * 注意：stdio 预设需要服务器安装 Node.js 且能执行 npx 命令。
+     */
+    public static List<Map<String, Object>> presets() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        list.add(preset("filesystem", "文件系统服务：读写本地目录文件",
+                "{\"name\":\"filesystem\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-filesystem\",\"${UPLOAD_DIR}\"]}"));
+        list.add(preset("fetch", "网页抓取服务：抓取并转换网页内容",
+                "{\"name\":\"fetch\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-fetch\"]}"));
+        list.add(preset("sequential-thinking", "顺序思考服务：结构化的分步推理",
+                "{\"name\":\"sequential-thinking\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-sequential-thinking\"]}"));
+        list.add(preset("memory", "记忆服务：知识图谱形式的长期记忆",
+                "{\"name\":\"memory\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-memory\"]}"));
+        list.add(preset("time", "时间服务：获取当前时间与时区换算",
+                "{\"name\":\"time\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-time\"]}"));
+        list.add(preset("github", "GitHub 服务：查询仓库、Issue、PR（需设置 GITHUB_TOKEN）",
+                "{\"name\":\"github\",\"transport\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-github\"],\"env\":{\"GITHUB_PERSONAL_ACCESS_TOKEN\":\"${GITHUB_TOKEN}\"}}"));
+        list.add(preset("http-example", "HTTP 传输示例：接入远程 MCP 服务",
+                "{\"name\":\"remote\",\"transport\":\"http\",\"url\":\"https://mcp.example.com/mcp\",\"token\":\"${MCP_TOKEN}\"}"));
+        return list;
+    }
+
+    private static Map<String, Object> preset(String name, String desc, String json) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", name);
+        m.put("description", desc);
+        m.put("config", json);
+        return m;
     }
 }

@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import { scheduleToast } from '../../utils/toast'
 import { aiApi } from '../../api'
@@ -65,6 +65,20 @@ const PRESETS = {
     model: '',
     hint: '任何 OpenAI 兼容的 /chat/completions 地址都可接入。换厂商只需改地址、模型名和密钥，代码不用动。'
   }
+}
+
+const mcpPresets = ref([])
+const mcpStatus = ref({ servers: [] })
+async function reloadMcpStatus() {
+  try { mcpStatus.value = await aiApi.mcpStatus() || { servers: [] } } catch (e) { mcpStatus.value = { servers: [] } }
+}
+async function loadMcpPresets() {
+  try { mcpPresets.value = await aiApi.mcpPresets() || [] } catch (e) { mcpPresets.value = [] }
+}
+function applyMcpPreset(p) {
+  const cur = (form.value.mcpServers || '').trim()
+  form.value.mcpServers = cur ? (cur + '\n' + p.config) : p.config
+  markDirty()
 }
 
 const loading = ref(false)
@@ -198,7 +212,7 @@ async function save() {
   }
 }
 
-onMounted(load)
+onMounted(() => { load(); loadMcpPresets(); reloadMcpStatus() })
 </script>
 
 <template>
@@ -392,10 +406,6 @@ onMounted(load)
       <div class="sec-card-desc">模型/向量/重排接口只允许访问这些域名，防止密钥被诱导发往恶意地址。逗号分隔，留空则使用内置默认（智谱、DeepSeek、硅基流动、OpenAI、阿里云百炼、Moonshot 及本机）。</div>
       <div class="sec-row">
         <label>允许的域名</label>
-            <label class="field">
-              <span>MCP 服务器配置（每行一个 JSON，stdio 或 http）</span>
-              <textarea v-model="form.mcpServers" rows="4" @input="markDirty" placeholder='{"name":"filesystem","transport":"stdio","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","/data"]}'></textarea>
-            </label>
         <input type="text" v-model="form.outboundHostAllowList" @input="markDirty" placeholder="api.myvendor.com,api.siliconflow.cn" />
       </div>
       <div class="sec-hint">填写自定义厂商域名时建议同时保留默认域名，用英文逗号分隔；填 * 表示允许任意域名（不推荐）。</div>

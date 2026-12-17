@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
@@ -9,7 +9,9 @@ const props = defineProps({
 const toneColor = { primary: '#3b6ef6', success: '#16a34a', warning: '#f59e0b', danger: '#ef4444', info: '#3b6ef6' }
 const toneSoft = { primary: '#eef3ff', success: '#eafaf0', warning: '#fff7e8', danger: '#fef0f0', info: '#eef3ff' }
 
-const known = ['kpi', 'table', 'barchart', 'linechart', 'donut', 'progress', 'alert', 'timeline', 'steps', 'cards']
+const known = ['kpi', 'table', 'barchart', 'linechart', 'donut', 'progress', 'alert', 'timeline', 'steps', 'cards',
+  'statgrid', 'areachart', 'stackedbar', 'horizontalbar', 'scatterchart', 'radar', 'heatmap', 'gauge', 'funnel', 'treemap',
+  'pie', 'histogram', 'sparkline', 'bullet', 'compared', 'kpilist', 'checklist', 'grid', 'ranking', 'tree']
 const alias = {
   metric: 'kpi', metrics: 'kpi', kpicard: 'kpi', stat: 'kpi', indicator: 'kpi',
   grid: 'table', datatable: 'table', list: 'table',
@@ -20,7 +22,27 @@ const alias = {
   notice: 'alert', banner: 'alert', tip: 'alert', message: 'alert',
   time: 'timeline', track: 'timeline', activity: 'timeline',
   flow: 'steps', process: 'steps', stepper: 'steps',
-  quick: 'cards', shortcuts: 'cards', links: 'cards'
+  quick: 'cards', shortcuts: 'cards', links: 'cards',
+  statcards: 'statgrid', stats: 'statgrid', summary: 'statgrid',
+  area: 'areachart', areachart2: 'areachart',
+  stack: 'stackedbar', stackbar: 'stackedbar',
+  hbar: 'horizontalbar', hbar2: 'horizontalbar', barh: 'horizontalbar',
+  scatter: 'scatterchart', scatterplot: 'scatterchart',
+  radar2: 'radar', spider: 'radar',
+  heat: 'heatmap', heatmap2: 'heatmap', matrix: 'heatmap',
+  dial: 'gauge', meter: 'gauge',
+  funnel2: 'funnel', conversion: 'funnel',
+  tree2: 'treemap', rect: 'treemap',
+  donut2: 'pie', donutchart: 'donut',
+  hist: 'histogram', distribution: 'histogram',
+  spark: 'sparkline', trendline: 'sparkline',
+  target: 'bullet', kpi2: 'bullet',
+  compare: 'compared', diff: 'compared',
+  kpilist2: 'kpilist', metriclist: 'kpilist',
+  todo: 'checklist', tasks: 'checklist',
+  tile: 'grid', tiles: 'grid', cardgrid: 'grid',
+  rank: 'ranking', top: 'ranking', leaderboard: 'ranking',
+  treechart: 'tree', hierarchy: 'tree', structure: 'tree'
 }
 const normType = computed(() => {
   const t = String(props.type || '').trim().toLowerCase().replace(/[\s_-]/g, '')
@@ -104,6 +126,107 @@ const areaPath = computed(() => {
 const showArea = computed(() => props.data.area !== false)
 
 function valColor(t) { return toneColor[t] || toneColor.primary }
+/* ---------- helpers for the 20 additional widgets ---------- */
+const stackMax = computed(() => {
+  let m = 1
+  ;(props.data.series || []).forEach(sr => (sr.values || []).forEach(v => { if ((Number(v) || 0) > m) m = Number(v) }))
+  return m
+})
+const hbarMax = computed(() => Math.max(1, ...items.value.map(x => Number(x.value) || 0)))
+const scatterPoints = computed(() => {
+  const pts = Array.isArray(props.data.points) ? props.data.points : []
+  const xs = pts.map(p => Number(p.x) || 0)
+  const ys = pts.map(p => Number(p.y) || 0)
+  const minX = Math.min(...xs, 0), maxX = Math.max(...xs, 1), minY = Math.min(...ys, 0), maxY = Math.max(...ys, 1)
+  return pts.map(p => ({
+    x: 40 + ((Number(p.x) || 0) - minX) / (maxX - minX || 1) * 540,
+    y: 200 - ((Number(p.y) || 0) - minY) / (maxY - minY || 1) * 170,
+    label: p.label || '', rawX: p.x, rawY: p.y
+  }))
+})
+const radarSize = 300
+const radarSeries = computed(() => Array.isArray(props.data.series) ? props.data.series : [])
+function radarCenter() { return radarSize / 2 }
+function radarAxisPos(i) {
+  const n = Math.max(1, (props.data.axes || []).length)
+  const ang = -Math.PI / 2 + i * 2 * Math.PI / n
+  const r = radarSize / 2 - 20
+  return { x: (radarCenter() + r * Math.cos(ang)).toFixed(1), y: (radarCenter() + r * Math.sin(ang)).toFixed(1) }
+}
+function radarRing(ratio) {
+  const n = Math.max(1, (props.data.axes || []).length)
+  const r = (radarSize / 2 - 24) * ratio
+  const pts = []
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI / 2 + i * 2 * Math.PI / n
+    pts.push((radarCenter() + r * Math.cos(ang)).toFixed(1) + ',' + (radarCenter() + r * Math.sin(ang)).toFixed(1))
+  }
+  return pts.join(' ')
+}
+function radarPolygon(sr) {
+  const n = Math.max(1, (props.data.axes || []).length)
+  const pts = []
+  for (let i = 0; i < n; i++) {
+    const val = Number((sr.values || [])[i]) || 0
+    const r = (radarSize / 2 - 24) * Math.min(1, val / 100)
+    const ang = -Math.PI / 2 + i * 2 * Math.PI / n
+    pts.push((radarCenter() + r * Math.cos(ang)).toFixed(1) + ',' + (radarCenter() + r * Math.sin(ang)).toFixed(1))
+  }
+  return pts.join(' ')
+}
+const heatMax = computed(() => {
+  let m = 1
+  ;(props.data.values || []).forEach(row => (row || []).forEach(v => { if (Number(v) > m) m = Number(v) }))
+  return m
+})
+function heatColor(v) {
+  const r = Math.max(0, Math.min(1, (Number(v) || 0) / heatMax.value))
+  const a = 0.15 + r * 0.85
+  return 'rgba(59,110,246,' + a.toFixed(2) + ')'
+}
+const gaugeValue = computed(() => {
+  const v = Number(props.data.value) || 0
+  const max = Number(props.data.max) || 100
+  return Math.round(v / max * 100) + '%'
+})
+const gaugeArc = computed(() => {
+  const v = Number(props.data.value) || 0
+  const min = Number(props.data.min) || 0
+  const max = Number(props.data.max) || 100
+  const ratio = Math.max(0, Math.min(1, (v - min) / (max - min || 1)))
+  const sweep = Math.PI * ratio
+  const cx = 100, cy = 100, r = 80
+  const ex = cx - r * Math.cos(sweep)
+  const ey = cy - r * Math.sin(sweep)
+  return 'M20 100 A80 80 0 ' + (sweep > Math.PI ? 1 : 0) + ' 1 ' + ex.toFixed(1) + ' ' + ey.toFixed(1)
+})
+const funnelMax = computed(() => Math.max(1, ...items.value.map(x => Number(x.value) || 0)))
+function funnelWidth(it) {
+  return Math.max(18, (Number(it.value) || 0) / funnelMax.value * 100)
+}
+function funnelColor(i) {
+  const palette = ['#3b6ef6', '#5b8def', '#7aa7f7', '#9cc0ff', '#b8d3ff']
+  return palette[i % palette.length]
+}
+const histValues = computed(() => Array.isArray(props.data.values) ? props.data.values.map(n => Number(n) || 0) : [])
+const histMax = computed(() => Math.max(1, ...histValues.value))
+function sparkPath(vals) {
+  const arr = (vals || []).map(n => Number(n) || 0)
+  if (!arr.length) return ''
+  const max = Math.max(...arr, 1)
+  const min = Math.min(...arr, 0)
+  const W = 120, H = 30
+  const step = arr.length > 1 ? W / (arr.length - 1) : 0
+  return arr.map((v, i) => (i ? 'L' : 'M') + (i * step).toFixed(1) + ' ' + (H - 4 - (v - min) / (max - min || 1) * (H - 8)).toFixed(1)).join(' ')
+}
+function bulletPct(it) {
+  const max = Number(it.max) || Number(it.target) || 100
+  return Math.max(0, Math.min(100, (Number(it.value) || 0) / max * 100))
+}
+function bulletTargetPct(it) {
+  const max = Number(it.max) || Number(it.target) || 100
+  return Math.max(0, Math.min(100, (Number(it.target) || max) / max * 100))
+}
 function softColor(t) { return toneSoft[t] || toneSoft.primary }
 function statusTone(text) {
   const s = String(text)
@@ -248,6 +371,185 @@ function prettyData() {
       </div>
     </div>
 
+    <div v-else-if="normType === 'statgrid'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">{{ data.title || '统计概览' }}</span></div>
+      <div class="aw-statgrid">
+        <div v-for="(it, i) in items" :key="i" class="aw-statitem" :style="{ '--c': valColor(it.tone), '--cb': softColor(it.tone) }">
+          <div class="aw-staticon">{{ it.icon || '▦' }}</div>
+          <div class="aw-statbody"><div class="aw-statlabel">{{ it.label }}</div><div class="aw-statval">{{ it.value }}</div><div v-if="it.sub" class="aw-statsub">{{ it.sub }}</div></div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'areachart'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">〰</span><span class="aw-card-title">{{ data.title || '面积趋势' }}</span><span class="aw-card-sub">面积图</span></div>
+      <div class="aw-line-wrap">
+        <svg class="aw-line" viewBox="0 0 600 190" preserveAspectRatio="none">
+          <line v-for="g in 4" :key="g" x1="12" :y1="14 + (g - 1) * 47" x2="588" :y2="14 + (g - 1) * 47" class="aw-grid" />
+          <path :d="areaPath" class="aw-area" />
+          <path :d="linePath" class="aw-linepath" />
+          <g v-for="(p, i) in linePoints" :key="i"><circle :cx="p.x" :cy="p.y" r="3.5" class="aw-dot"><title>{{ p.label }} · {{ p.v }}</title></circle></g>
+        </svg>
+        <div class="aw-line-labels"><span v-for="(p, i) in linePoints" :key="i">{{ p.label }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'stackedbar'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▥</span><span class="aw-card-title">{{ data.title || '堆叠柱状图' }}</span></div>
+      <div class="aw-chart">
+        <div class="aw-stackbars">
+          <div v-for="(cat, ci) in (data.categories || [])" :key="ci" class="aw-stackcol">
+            <div class="aw-stacktotal">
+              <div v-for="(sr, si) in (data.series || [])" :key="si" class="aw-stackseg" :style="{ height: ((Number(sr.values && sr.values[ci]) || 0) / stackMax * 100) + '%', background: sr.color || '#3b6ef6' }" :title="sr.name + '：' + (sr.values && sr.values[ci])"></div>
+            </div>
+            <div class="aw-stacklabel">{{ cat }}</div>
+          </div>
+        </div>
+        <div class="aw-stacklegend"><span v-for="(sr, si) in (data.series || [])" :key="si"><i :style="{ background: sr.color || '#3b6ef6' }"></i>{{ sr.name }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'horizontalbar'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▤</span><span class="aw-card-title">{{ data.title || '横向条形图' }}</span></div>
+      <div class="aw-hbars">
+        <div v-for="(it, i) in items" :key="i" class="aw-hbar">
+          <span class="aw-hbar-label">{{ it.label }}</span>
+          <div class="aw-hbar-track"><div class="aw-hbar-fill" :style="{ width: (Number(it.value) || 0) / hbarMax * 100 + '%' }"></div></div>
+          <span class="aw-hbar-val">{{ it.value }}</span>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'scatterchart'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">•</span><span class="aw-card-title">{{ data.title || '散点图' }}</span></div>
+      <div class="aw-scatter-wrap">
+        <svg class="aw-scatter" viewBox="0 0 600 220" preserveAspectRatio="none">
+          <line v-for="g in 4" :key="g" x1="40" :y1="20 + (g - 1) * 60" x2="580" :y2="20 + (g - 1) * 60" class="aw-grid" />
+          <circle v-for="(p, i) in scatterPoints" :key="i" :cx="p.x" :cy="p.y" r="5" class="aw-scatter-dot"><title>{{ p.label }} ({{ p.rawX }}, {{ p.rawY }})</title></circle>
+        </svg>
+        <div class="aw-scatter-axis"><span>{{ data.xLabel || 'X' }}</span><span>{{ data.yLabel || 'Y' }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'radar'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">◈</span><span class="aw-card-title">{{ data.title || '雷达图' }}</span></div>
+      <div class="aw-radar-wrap">
+        <svg class="aw-radar" :viewBox="'0 0 ' + radarSize + ' ' + radarSize">
+          <g v-for="l in 4" :key="l">
+            <polygon :points="radarRing(l / 4)" class="aw-radar-ring" />
+          </g>
+          <polygon v-for="(sr, si) in radarSeries" :key="si" :points="radarPolygon(sr)" class="aw-radar-poly" :style="{ fill: (sr.color || '#3b6ef6') + '22', stroke: sr.color || '#3b6ef6' }" />
+          <g v-for="(ax, ai) in (data.axes || [])" :key="ai"><text :x="radarAxisPos(ai).x" :y="radarAxisPos(ai).y" class="aw-radar-label">{{ ax }}</text></g>
+        </svg>
+      </div>
+    </div>
+    <div v-else-if="normType === 'heatmap'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▩</span><span class="aw-card-title">{{ data.title || '热力图' }}</span></div>
+      <div class="aw-heat">
+        <div class="aw-heat-row"><span class="aw-heat-corner"></span><span v-for="(c, ci) in (data.cols || [])" :key="ci" class="aw-heat-colhead">{{ c }}</span></div>
+        <div v-for="(r, ri) in (data.rows || [])" :key="ri" class="aw-heat-row">
+          <span class="aw-heat-rowhead">{{ r }}</span>
+          <span v-for="(c, ci) in (data.cols || [])" :key="ci" class="aw-heat-cell" :style="{ background: heatColor((data.values && data.values[ri] && data.values[ri][ci]) || 0) }" :title="r + ' / ' + c + '：' + ((data.values && data.values[ri] && data.values[ri][ci]) || 0)">{{ (data.values && data.values[ri] && data.values[ri][ci]) || 0 }}</span>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'gauge'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">◔</span><span class="aw-card-title">{{ data.title || '仪表盘' }}</span></div>
+      <div class="aw-gauge-wrap">
+        <svg class="aw-gauge" viewBox="0 0 200 120">
+          <path d="M20 100 A80 80 0 0 1 180 100" class="aw-gauge-bg" />
+          <path :d="gaugeArc" class="aw-gauge-fg" :style="{ stroke: valColor(data.tone) }" />
+          <text x="100" y="86" text-anchor="middle" class="aw-gauge-val">{{ gaugeValue }}</text>
+        </svg>
+        <div class="aw-gauge-label">{{ data.unit || '' }} · 目标 {{ data.max != null ? data.max : 100 }}</div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'funnel'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▽</span><span class="aw-card-title">{{ data.title || '漏斗图' }}</span></div>
+      <div class="aw-funnel">
+        <div v-for="(it, i) in items" :key="i" class="aw-funnel-row">
+          <div class="aw-funnel-bar" :style="{ width: funnelWidth(it, i) + '%', background: funnelColor(i) }">{{ it.label }} · {{ it.value }}</div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'treemap'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">{{ data.title || '矩形树图' }}</span></div>
+      <div class="aw-treemap">
+        <div v-for="(it, i) in items" :key="i" class="aw-treeitem" :style="{ flex: Math.max(1, Number(it.value) || 1), background: it.color || '#3b6ef6' }"><span>{{ it.label }}</span><b>{{ it.value }}</b></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'pie'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">●</span><span class="aw-card-title">{{ data.title || '饼图' }}</span></div>
+      <div class="aw-donut-wrap">
+        <div class="aw-donut" :style="{ background: donutGradient }"><div class="aw-donut-c"><b>{{ donutTotal }}</b><span>总计</span></div></div>
+        <div class="aw-legend"><div v-for="(it, i) in items" :key="i" class="aw-legend-row"><i :style="{ background: it.color || '#3b6ef6' }"></i><span class="aw-legend-name">{{ it.label }}</span><b>{{ it.value }}</b><span class="aw-legend-pc">{{ donutTotal ? Math.round(it.value / donutTotal * 100) : 0 }}%</span></div></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'histogram'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▧</span><span class="aw-card-title">{{ data.title || '直方图' }}</span></div>
+      <div class="aw-chart">
+        <div class="aw-bars">
+          <div v-for="(v, i) in histValues" :key="i" class="aw-barcol"><div class="aw-bar" :style="{ height: (v / histMax * 100) + '%' }"><span class="aw-tip">{{ (data.bins || [])[i] || i }} · {{ v }}</span></div></div>
+        </div>
+        <div class="aw-xlabels"><span v-for="(b, i) in (data.bins || [])" :key="i">{{ b }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'sparkline'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">〜</span><span class="aw-card-title">{{ data.title || '迷你走势' }}</span></div>
+      <div class="aw-sparks">
+        <div v-for="(it, i) in items" :key="i" class="aw-spark">
+          <span class="aw-spark-label">{{ it.label || '走势' }}</span>
+          <svg class="aw-spark-svg" viewBox="0 0 120 30" preserveAspectRatio="none"><path :d="sparkPath(it.values || [])" class="aw-spark-line" :style="{ stroke: valColor(it.tone) }" fill="none" /></svg>
+          <span class="aw-spark-val">{{ it.values && it.values.length ? it.values[it.values.length - 1] : '' }}</span>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'bullet'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▮</span><span class="aw-card-title">{{ data.title || '子弹图' }}</span></div>
+      <div class="aw-bullets">
+        <div v-for="(it, i) in items" :key="i" class="aw-bullet">
+          <div class="aw-bullet-h"><span>{{ it.label }}</span><b>{{ it.value }} / {{ it.target || it.max || 100 }}</b></div>
+          <div class="aw-bullet-track"><div class="aw-bullet-fill" :style="{ width: bulletPct(it) + '%', background: valColor(it.tone) }"></div><span class="aw-bullet-target" :style="{ left: bulletTargetPct(it) + '%' }"></span></div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'compared'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">⇄</span><span class="aw-card-title">{{ data.title || '对比' }}</span></div>
+      <div class="aw-compare">
+        <div class="aw-compare-side left"><span>{{ (data.left || {}).label || '左' }}</span><b>{{ (data.left || {}).value }}</b></div>
+        <div class="aw-compare-mid" :class="{ up: String(data.diff || '').startsWith('+') || String(data.diff || '').startsWith('↑'), down: String(data.diff || '').startsWith('-') || String(data.diff || '').startsWith('↓') }">{{ data.diff || '' }}</div>
+        <div class="aw-compare-side right"><span>{{ (data.right || {}).label || '右' }}</span><b>{{ (data.right || {}).value }}</b></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'kpilist'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">☰</span><span class="aw-card-title">{{ data.title || '指标清单' }}</span></div>
+      <div class="aw-kpilist">
+        <div v-for="(it, i) in items" :key="i" class="aw-kpilist-row"><span class="aw-kpilist-label">{{ it.label }}</span><b>{{ it.value }}</b><span v-if="it.change" class="aw-kpilist-change" :class="String(it.change).startsWith('-') || String(it.change).startsWith('↓') ? 'down' : 'up'">{{ it.change }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'checklist'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">☑</span><span class="aw-card-title">{{ data.title || '检查清单' }}</span></div>
+      <div class="aw-checklist">
+        <div v-for="(it, i) in items" :key="i" class="aw-check-row" :class="{ done: it.done !== false }"><span class="aw-check-box">{{ it.done === false ? '' : '✓' }}</span><span>{{ it.text || it.label }}</span></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'grid'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">{{ data.title || '网格卡片' }}</span></div>
+      <div class="aw-grid" :style="{ gridTemplateColumns: 'repeat(' + (Number(data.cols) || 3) + ', minmax(0,1fr))' }">
+        <div v-for="(it, i) in items" :key="i" class="aw-grid-item"><div class="aw-grid-ic">{{ it.icon || '▦' }}</div><div class="aw-grid-title">{{ it.title }}</div><div v-if="it.desc" class="aw-grid-desc">{{ it.desc }}</div></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'ranking'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">🏆</span><span class="aw-card-title">{{ data.title || '排行榜' }}</span></div>
+      <div class="aw-ranking">
+        <div v-for="(it, i) in items" :key="i" class="aw-rank-row"><span class="aw-rank-no" :class="'r' + (i + 1)">{{ i + 1 }}</span><span class="aw-rank-label">{{ it.label }}</span><b class="aw-rank-val">{{ it.value }}</b></div>
+      </div>
+    </div>
+    <div v-else-if="normType === 'tree'" class="aw-card">
+      <div class="aw-card-head"><span class="aw-card-ico">🌳</span><span class="aw-card-title">{{ data.title || '树形结构' }}</span></div>
+      <div class="aw-tree">
+        <div v-for="(node, i) in items" :key="i" class="aw-treenode">
+          <div class="aw-tree-label">{{ node.label }}</div>
+          <div v-if="node.children && node.children.length" class="aw-tree-children"><div v-for="(ch, j) in node.children" :key="j" class="aw-tree-leaf">{{ ch.label }}</div></div>
+        </div>
+      </div>
+    </div>
+
     <div v-else class="aw-unknown">
       <div class="aw-unknown-head"><span class="aw-unknown-ico">◇</span><span>暂不支持的组件：{{ type || '未命名' }}</span></div>
       <div class="aw-unknown-body">{{ prettyData() }}</div>
@@ -368,4 +670,99 @@ function prettyData() {
 .aw-unknown-ico { color: #f59e0b; font-size: 15px; }
 .aw-unknown-body { font-size: 11px; color: #929cad; margin: 8px 0 6px; line-height: 1.6; word-break: break-all; font-variant-numeric: tabular-nums; }
 .aw-unknown-tip { font-size: 11px; color: #b0b8c6; }
+.aw-statgrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 10px; padding: 12px; }
+.aw-statitem { display: flex; gap: 10px; align-items: center; border: 1px solid #e8ecf3; border-radius: 10px; padding: 11px 12px; background: #fff; }
+.aw-staticon { width: 32px; height: 32px; border-radius: 9px; background: var(--cb); color: var(--c); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.aw-statlabel { font-size: 11px; color: #6b7688; }
+.aw-statval { font-size: 17px; font-weight: 750; color: #1f2430; font-variant-numeric: tabular-nums; }
+.aw-statsub { font-size: 10.5px; color: #929cad; }
+.aw-stackbars { display: flex; align-items: flex-end; gap: 3%; height: 165px; border-bottom: 1px solid #e8ecf3; }
+.aw-stackcol { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+.aw-stacktotal { width: 100%; flex: 1; display: flex; flex-direction: column-reverse; justify-content: flex-start; }
+.aw-stackseg { width: 100%; }
+.aw-stacklabel { font-size: 10px; color: #929cad; padding-top: 6px; }
+.aw-stacklegend { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 8px; font-size: 11px; color: #6b7688; }
+.aw-stacklegend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+.aw-hbars { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.aw-hbar { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.aw-hbar-label { width: 84px; color: #525c6e; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-hbar-track { flex: 1; height: 12px; background: #eef1f6; border-radius: 7px; overflow: hidden; }
+.aw-hbar-fill { height: 100%; background: #3b6ef6; border-radius: 7px; transition: width .3s; }
+.aw-hbar-val { width: 52px; font-variant-numeric: tabular-nums; color: #1f2430; font-weight: 600; }
+.aw-scatter-wrap { padding: 10px 14px 12px; }
+.aw-scatter { width: 100%; height: 200px; display: block; overflow: visible; }
+.aw-scatter-dot { fill: #3b6ef6; fill-opacity: .75; stroke: #fff; stroke-width: 1.5; }
+.aw-scatter-axis { display: flex; justify-content: space-between; font-size: 10px; color: #929cad; padding-top: 2px; }
+.aw-radar-wrap { display: flex; justify-content: center; padding: 12px; }
+.aw-radar { width: 300px; height: 300px; }
+.aw-radar-ring { fill: none; stroke: #e8ecf3; stroke-width: 1; }
+.aw-radar-poly { stroke-width: 2; }
+.aw-radar-label { font-size: 9px; fill: #6b7688; text-anchor: middle; }
+.aw-heat { padding: 12px; overflow-x: auto; }
+.aw-heat-row { display: flex; }
+.aw-heat-corner, .aw-heat-rowhead, .aw-heat-colhead { width: 64px; height: 26px; font-size: 11px; color: #6b7688; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.aw-heat-rowhead { justify-content: flex-end; padding-right: 8px; }
+.aw-heat-cell { width: 48px; height: 26px; margin: 2px; border-radius: 4px; font-size: 10.5px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; }
+.aw-gauge-wrap { padding: 12px; text-align: center; }
+.aw-gauge { width: 220px; height: 120px; }
+.aw-gauge-bg { fill: none; stroke: #eef1f6; stroke-width: 14; stroke-linecap: round; }
+.aw-gauge-fg { fill: none; stroke-width: 14; stroke-linecap: round; }
+.aw-gauge-val { font-size: 22px; font-weight: 750; fill: #1f2430; }
+.aw-gauge-label { font-size: 11px; color: #929cad; }
+.aw-funnel { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.aw-funnel-row { width: 100%; display: flex; justify-content: center; }
+.aw-funnel-bar { color: #fff; font-size: 11.5px; text-align: center; padding: 6px 8px; border-radius: 5px; white-space: nowrap; overflow: hidden; }
+.aw-treemap { display: flex; gap: 4px; height: 140px; padding: 12px; }
+.aw-treeitem { flex: 1; border-radius: 6px; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 11px; min-width: 40px; }
+.aw-treeitem b { font-size: 13px; }
+.aw-sparks { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.aw-spark { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.aw-spark-label { width: 60px; color: #525c6e; }
+.aw-spark-svg { flex: 1; height: 30px; }
+.aw-spark-line { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.aw-spark-val { width: 44px; text-align: right; font-weight: 600; color: #1f2430; }
+.aw-bullets { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.aw-bullet-h { display: flex; justify-content: space-between; font-size: 12px; color: #525c6e; }
+.aw-bullet-track { position: relative; height: 10px; background: #eef1f6; border-radius: 6px; margin-top: 5px; }
+.aw-bullet-fill { height: 100%; border-radius: 6px; }
+.aw-bullet-target { position: absolute; top: -3px; width: 2px; height: 16px; background: #1f2430; }
+.aw-compare { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.aw-compare-side { flex: 1; text-align: center; border: 1px solid #e8ecf3; border-radius: 10px; padding: 12px; }
+.aw-compare-side span { display: block; font-size: 11px; color: #6b7688; }
+.aw-compare-side b { font-size: 20px; color: #1f2430; }
+.aw-compare-mid { font-size: 14px; font-weight: 700; color: #6b7688; }
+.aw-compare-mid.up { color: #16a34a; }
+.aw-compare-mid.down { color: #ef4444; }
+.aw-kpilist { padding: 6px 14px 10px; }
+.aw-kpilist-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f2f7; font-size: 12.5px; }
+.aw-kpilist-row:last-child { border-bottom: 0; }
+.aw-kpilist-label { flex: 1; color: #525c6e; }
+.aw-kpilist-row b { color: #1f2430; }
+.aw-kpilist-change { width: 60px; text-align: right; font-size: 11.5px; }
+.aw-kpilist-change.up { color: #16a34a; }
+.aw-kpilist-change.down { color: #ef4444; }
+.aw-checklist { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.aw-check-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #525c6e; }
+.aw-check-box { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #cbd3e0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; flex-shrink: 0; }
+.aw-check-row.done .aw-check-box { background: #16a34a; border-color: #16a34a; }
+.aw-grid { padding: 12px; display: grid; gap: 10px; }
+.aw-grid-item { border: 1px solid #e8ecf3; border-radius: 10px; padding: 12px; }
+.aw-grid-ic { font-size: 18px; }
+.aw-grid-title { font-size: 12.5px; font-weight: 600; color: #1f2430; margin-top: 4px; }
+.aw-grid-desc { font-size: 11px; color: #929cad; margin-top: 3px; }
+.aw-ranking { padding: 10px 14px 12px; }
+.aw-rank-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f2f7; font-size: 12.5px; }
+.aw-rank-row:last-child { border-bottom: 0; }
+.aw-rank-no { width: 22px; height: 22px; border-radius: 50%; background: #eef1f6; color: #6b7688; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+.aw-rank-no.r1 { background: #fef3c7; color: #b45309; }
+.aw-rank-no.r2 { background: #e8ecf3; color: #475569; }
+.aw-rank-no.r3 { background: #fde8d7; color: #b45309; }
+.aw-rank-label { flex: 1; color: #525c6e; }
+.aw-rank-val { color: #1f2430; }
+.aw-tree { padding: 12px 14px; }
+.aw-treenode { margin-bottom: 8px; }
+.aw-tree-label { display: inline-block; padding: 4px 10px; background: #eef3ff; color: #2563eb; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.aw-tree-children { margin: 6px 0 0 16px; padding-left: 12px; border-left: 1.5px solid #e4e9f2; display: flex; flex-direction: column; gap: 4px; }
+.aw-tree-leaf { font-size: 12px; color: #525c6e; }
+
 </style>

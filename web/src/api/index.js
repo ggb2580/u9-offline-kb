@@ -146,7 +146,10 @@ export const securityApi = {
 export const aiApi = {
   getConfig: () => request.get('/ai/config'),
   saveConfig: data => request.put('/ai/config', data),
-  publicInfo: () => request.get('/ai/public')
+  publicInfo: () => request.get('/ai/public'),
+  mcpStatus: () => request.get('/ai/mcp/status'),
+  mcpPresets: () => request.get('/ai/mcp/presets'),
+  mcpReconnect: () => request.post('/ai/mcp/reconnect', null)
 }
 
 export const ragApi = {

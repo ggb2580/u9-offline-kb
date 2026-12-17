@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>U9 Agent · AGUI 交互组件画廊（30 种）</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--brand:#3b6ef6;--brand-s:#eef3ff;--bg:#f5f7fa;--card:#fff;--ink:#1f2430;--ink2:#525c6e;--muted:#929cad;--line:#e8ecf3;--ok:#16a34a;--warn:#f59e0b;--err:#ef4444}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
+.wrap{max-width:1200px;margin:0 auto;padding:28px}
+h1{font-size:21px;letter-spacing:-.4px;margin-bottom:6px}
+.sub{color:var(--muted);font-size:12.5px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sec-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);background:linear-gradient(100deg,#f8f9ff,#fff)}
+.sec-n{font-size:10.5px;font-weight:700;color:var(--brand);background:var(--brand-s);padding:2px 7px;border-radius:6px}
+.sec-t{font-weight:700}
+.sec-d{font-size:11px;color:var(--muted);margin-left:auto}
+.sec-b{padding:16px}
+.aw{margin:0;font-size:13px}
+.aw-card{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.aw-card-head{display:flex;align-items:center;gap:8px;padding:11px 14px;background:linear-gradient(100deg,#f8f9ff,#fff);border-bottom:1px solid #eef1f6}
+.aw-card-ico{color:var(--brand);font-size:15px}
+.aw-card-title{font-weight:700;color:var(--ink)}
+.aw-card-sub{margin-left:auto;font-size:11px;color:var(--muted)}
+.aw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.aw-kpi{border:1px solid var(--line);border-radius:10px;padding:13px;background:#fff}
+.aw-kpi-top{display:flex;align-items:center;justify-content:space-between}
+.aw-kpi-label{font-size:12px;color:var(--ink2)}
+.aw-kpi-ic{width:26px;height:26px;border-radius:8px;background:var(--cb);color:var(--c);display:flex;align-items:center;justify-content:center;font-size:14px}
+.aw-kpi-val{font-size:21px;font-weight:750;margin-top:10px}
+.aw-kpi-foot{font-size:11.5px;font-weight:600;margin-top:6px}
+.aw-kpi-foot.up{color:#16a34a}.aw-kpi-foot.down{color:#ef4444}
+.aw-kpi-cmp{color:var(--muted);font-weight:400;margin-left:5px}
+.aw-table{width:100%;border-collapse:collapse;font-size:12px}
+.aw-table th{background:#f7f9fc;padding:9px 10px;text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line)}
+.aw-table td{padding:9px 10px;border-bottom:1px solid #f0f2f7;color:var(--ink2)}
+.aw-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.aw-badge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.aw-b-success{background:#eafaf0;color:#15803d}
+.aw-b-info{background:#eef3ff;color:#2563eb}
+.aw-b-danger{background:#fef0f0;color:#dc2626}
+.aw-chart{padding:14px 14px 12px}
+.aw-bars{height:140px;display:flex;align-items:flex-end;gap:2%;border-bottom:1px solid var(--line)}
+.aw-barcol{flex:1;height:100%;display:flex;align-items:flex-end}
+.aw-bar{width:100%;background:var(--brand);border-radius:5px 5px 0 0;min-height:3px}
+.aw-xlabels{display:flex;gap:2%;padding-top:8px}
+.aw-xlabels span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.aw-line-wrap{padding:14px 14px 12px}
+.aw-line{width:100%;height:160px;display:block}
+.aw-gridline{stroke:#eef1f6}
+.aw-area{fill:rgba(59,110,246,.13)}
+.aw-linepath{fill:none;stroke:var(--brand);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.aw-dot{fill:#fff;stroke:var(--brand);stroke-width:2.5}
+.aw-line-labels{display:flex;justify-content:space-between;padding-top:4px}
+.aw-line-labels span{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.aw-donut-wrap{display:flex;align-items:center;justify-content:center;gap:26px;padding:18px;flex-wrap:wrap}
+.aw-donut{width:130px;height:130px;border-radius:50%;position:relative}
+.aw-donut:after{content:'';position:absolute;inset:23px;background:#fff;border-radius:50%}
+.aw-donut-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2}
+.aw-donut-c b{font-size:18px}.aw-donut-c span{font-size:11px;color:var(--muted)}
+.aw-legend-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0;color:var(--ink2)}
+.aw-legend-row i{width:10px;height:10px;border-radius:3px}
+.aw-legend-name{flex:1}
+.aw-legend-pc{color:var(--muted);font-size:11px;width:34px;text-align:right}
+.aw-prog{padding:12px 14px 0}
+.aw-prog:last-child{padding-bottom:14px}
+.aw-prog-h{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.aw-track{height:7px;background:#eef1f6;border-radius:9px;overflow:hidden}
+.aw-fill{height:100%;border-radius:9px;background:var(--brand)}
+.aw-alert{display:flex;gap:9px;padding:11px 13px;border:1px solid;border-radius:9px;font-size:12.5px;line-height:1.6;background:#eef3ff;border-color:#3b6ef644;color:#3b6ef6}
+.aw-timeline{padding:14px 16px}
+.aw-ti{display:flex;gap:11px;position:relative;padding-bottom:14px}
+.aw-ti:last-child{padding-bottom:0}
+.aw-ti:before{content:'';position:absolute;left:9px;top:20px;bottom:0;width:1.5px;background:#e4e9f2}
+.aw-ti:last-child:before{display:none}
+.aw-ti-dot{width:19px;height:19px;border-radius:50%;background:#eafaf0;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;z-index:1}
+.aw-ti-title{font-size:12.5px;font-weight:600}
+.aw-ti-desc{font-size:11px;color:var(--muted);margin-top:3px}
+.aw-steps{display:flex;align-items:center;padding:16px;flex-wrap:wrap}
+.aw-step{display:flex;align-items:center;gap:7px}
+.aw-step-n{width:24px;height:24px;border-radius:50%;background:#eef1f6;color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.aw-step.done .aw-step-n{background:#eafaf0;color:#16a34a}
+.aw-step.cur .aw-step-n{background:var(--brand);color:#fff}
+.aw-step-t{font-size:12px;color:var(--ink2)}
+.aw-step.cur .aw-step-t{color:var(--brand);font-weight:600}
+.aw-stepline{flex:1;height:1.5px;background:#e4e9f2;margin:0 8px;min-width:12px}
+.aw-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.aw-quick{border:1px solid var(--line);border-radius:10px;padding:13px;background:#fff}
+.aw-quick-ic{width:30px;height:30px;border-radius:9px;background:var(--cb);color:var(--c);display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:10px}
+.aw-quick-title{font-size:13px;font-weight:700}
+.aw-quick-desc{font-size:11px;color:var(--muted);margin-top:4px}
+.aw-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px}
+.aw-statitem{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.aw-staticon{width:32px;height:32px;border-radius:9px;background:var(--cb);color:var(--c);display:flex;align-items:center;justify-content:center}
+.aw-statlabel{font-size:11px;color:#6b7688}
+.aw-statval{font-size:17px;font-weight:750}
+.aw-statsub{font-size:10.5px;color:var(--muted)}
+.aw-stackbars{display:flex;align-items:flex-end;gap:3%;height:140px;border-bottom:1px solid var(--line)}
+.aw-stackcol{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.aw-stacktotal{width:100%;flex:1;display:flex;flex-direction:column-reverse}
+.aw-stackseg{width:100%}
+.aw-stacklabel{font-size:10px;color:var(--muted);padding-top:6px}
+.aw-stacklegend{display:flex;gap:14px;font-size:11px;color:#6b7688;padding-top:8px}
+.aw-hbars{padding:14px;display:flex;flex-direction:column;gap:10px}
+.aw-hbar{display:flex;align-items:center;gap:10px;font-size:12px}
+.aw-hbar-label{width:84px;color:var(--ink2);text-align:right}
+.aw-hbar-track{flex:1;height:12px;background:#eef1f6;border-radius:7px;overflow:hidden}
+.aw-hbar-fill{height:100%;background:var(--brand);border-radius:7px}
+.aw-hbar-val{width:52px;font-weight:600}
+.aw-scatter-wrap{padding:10px 14px 12px}
+.aw-scatter{width:100%;height:180px;display:block}
+.aw-scatter-dot{fill:#3b6ef6;fill-opacity:.75;stroke:#fff;stroke-width:1.5}
+.aw-radar-wrap{display:flex;justify-content:center;padding:12px}
+.aw-radar{width:280px;height:280px}
+.aw-radar-ring{fill:none;stroke:var(--line)}
+.aw-radar-label{font-size:9px;fill:#6b7688;text-anchor:middle}
+.aw-heat{padding:12px}
+.aw-heat-row{display:flex}
+.aw-heat-rowhead,.aw-heat-colhead{width:56px;height:26px;font-size:11px;color:#6b7688;display:flex;align-items:center;justify-content:center}
+.aw-heat-cell{width:44px;height:26px;margin:2px;border-radius:4px;font-size:10.5px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600}
+.aw-gauge-wrap{padding:12px;text-align:center}
+.aw-gauge{width:220px;height:120px}
+.aw-gauge-bg{fill:none;stroke:#eef1f6;stroke-width:14;stroke-linecap:round}
+.aw-gauge-fg{fill:none;stroke-width:14;stroke-linecap:round}
+.aw-gauge-val{font-size:22px;font-weight:750;fill:var(--ink)}
+.aw-gauge-label{font-size:11px;color:var(--muted)}
+.aw-funnel{padding:12px 16px;display:flex;flex-direction:column;gap:4px;align-items:center}
+.aw-funnel-row{width:100%;display:flex;justify-content:center}
+.aw-funnel-bar{color:#fff;font-size:11.5px;text-align:center;padding:6px 8px;border-radius:5px}
+.aw-treemap{display:flex;gap:4px;height:120px;padding:12px}
+.aw-treeitem{flex:1;border-radius:6px;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:11px}
+.aw-sparks{padding:12px;display:flex;flex-direction:column;gap:8px}
+.aw-spark{display:flex;align-items:center;gap:10px;font-size:12px}
+.aw-spark-label{width:60px;color:var(--ink2)}
+.aw-spark-svg{flex:1;height:30px}
+.aw-spark-line{stroke-width:2;fill:none}
+.aw-spark-val{width:40px;text-align:right;font-weight:600}
+.aw-bullets{padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.aw-bullet-h{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
+.aw-bullet-track{position:relative;height:10px;background:#eef1f6;border-radius:6px;margin-top:5px}
+.aw-bullet-fill{height:100%;border-radius:6px;background:var(--brand)}
+.aw-bullet-target{position:absolute;top:-3px;width:2px;height:16px;background:var(--ink)}
+.aw-compare{display:flex;align-items:center;gap:12px;padding:16px}
+.aw-compare-side{flex:1;text-align:center;border:1px solid var(--line);border-radius:10px;padding:12px}
+.aw-compare-side span{display:block;font-size:11px;color:#6b7688}
+.aw-compare-side b{font-size:20px}
+.aw-compare-mid{font-size:14px;font-weight:700}
+.aw-compare-mid.up{color:#16a34a}
+.aw-kpilist{padding:6px 14px 10px}
+.aw-kpilist-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f7;font-size:12.5px}
+.aw-kpilist-label{flex:1;color:var(--ink2)}
+.aw-kpilist-change{width:60px;text-align:right;font-size:11.5px;color:#16a34a}
+.aw-checklist{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.aw-check-row{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.aw-check-box{width:18px;height:18px;border-radius:5px;border:1.5px solid #cbd3e0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+.aw-check-row.done .aw-check-box{background:#16a34a;border-color:#16a34a}
+.aw-grid{padding:12px;display:grid;gap:10px}
+.aw-grid-item{border:1px solid var(--line);border-radius:10px;padding:12px}
+.aw-grid-ic{font-size:18px}
+.aw-grid-title{font-size:12.5px;font-weight:600;margin-top:4px}
+.aw-grid-desc{font-size:11px;color:var(--muted);margin-top:3px}
+.aw-ranking{padding:10px 14px 12px}
+.aw-rank-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f7;font-size:12.5px}
+.aw-rank-no{width:22px;height:22px;border-radius:50%;background:#eef1f6;color:#6b7688;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.aw-rank-no.r1{background:#fef3c7;color:#b45309}
+.aw-rank-no.r2{background:#e8ecf3;color:#475569}
+.aw-rank-no.r3{background:#fde8d7;color:#b45309}
+.aw-rank-label{flex:1;color:var(--ink2)}
+.aw-tree{padding:12px 14px}
+.aw-tree-label{display:inline-block;padding:4px 10px;background:#eef3ff;color:#2563eb;border-radius:6px;font-size:12px;font-weight:600}
+.aw-tree-children{margin:6px 0 0 16px;padding-left:12px;border-left:1.5px solid #e4e9f2;display:flex;flex-direction:column;gap:4px}
+.aw-tree-leaf{font-size:12px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>U9 Agent · AGUI 交互组件画廊</h1>
+  <div class="sub">共 30 种组件：原 10 种 + 新增 20 种（statgrid / areachart / stackedbar / horizontalbar / scatterchart / radar / heatmap / gauge / funnel / treemap / pie / histogram / sparkline / bullet / compared / kpilist / checklist / grid / ranking / tree）。以下为静态设计示例。</div>
+  <div class="grid">
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">01</span><span class="sec-t">kpi</span><span class="sec-d">指标卡</span></div><div class="sec-b"><div class="aw"><div class="aw-kpis"><div class="aw-kpi" style="--c:#3b6ef6;--cb:#eef3ff"><div class="aw-kpi-top"><span class="aw-kpi-label">出货单总数</span><span class="aw-kpi-ic">▦</span></div><div class="aw-kpi-val">1,284</div><div class="aw-kpi-foot up">+12.5%<span class="aw-kpi-cmp">较上月</span></div></div><div class="aw-kpi" style="--c:#16a34a;--cb:#eafaf0"><div class="aw-kpi-top"><span class="aw-kpi-label">出货总金额</span><span class="aw-kpi-ic">¥</span></div><div class="aw-kpi-val">¥286.05万</div><div class="aw-kpi-foot up">+8.2%<span class="aw-kpi-cmp">较上月</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">02</span><span class="sec-t">table</span><span class="sec-d">数据表格</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▤</span><span class="aw-card-title">10月标准出货单明细</span><span class="aw-card-sub">7 条</span></div><table class="aw-table"><thead><tr><th>单据编号</th><th>客户</th><th>金额</th><th>状态</th></tr></thead><tbody><tr><td>CK-202510-0001</td><td>苏州明远科技</td><td>¥128,600</td><td><span class="aw-badge aw-b-success">已完成</span></td></tr><tr><td>CK-202510-0002</td><td>上海恒信实业</td><td>¥96,500</td><td><span class="aw-badge aw-b-info">处理中</span></td></tr></tbody></table></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">03</span><span class="sec-t">barchart</span><span class="sec-d">柱状图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▥</span><span class="aw-card-title">近12个月出货量趋势</span></div><div class="aw-chart"><div class="aw-bars"><div class="aw-barcol"><div class="aw-bar" style="height:60%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:75%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:70%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:85%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:92%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:78%"></div></div></div><div class="aw-xlabels"><span>11月</span><span>12月</span><span>1月</span><span>2月</span><span>3月</span><span>4月</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">04</span><span class="sec-t">linechart</span><span class="sec-d">折线/面积图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">〰</span><span class="aw-card-title">趋势图</span><span class="aw-card-sub">面积图</span></div><div class="aw-line-wrap"><svg class="aw-line" viewBox="0 0 600 190" preserveAspectRatio="none"><line x1="12" y1="14" x2="588" y2="14" stroke="#eef1f6"/><line x1="12" y1="61" x2="588" y2="61" stroke="#eef1f6"/><line x1="12" y1="108" x2="588" y2="108" stroke="#eef1f6"/><line x1="12" y1="155" x2="588" y2="155" stroke="#eef1f6"/><path d="M12 130 L120 110 L220 120 L320 90 L420 80 L500 60 L588 45 L588 170 L12 170 Z" class="aw-area"/><path d="M12 130 L120 110 L220 120 L320 90 L420 80 L500 60 L588 45" class="aw-linepath"/><circle cx="12" cy="130" r="3.5" class="aw-dot"/><circle cx="220" cy="120" r="3.5" class="aw-dot"/><circle cx="420" cy="80" r="3.5" class="aw-dot"/><circle cx="588" cy="45" r="3.5" class="aw-dot"/></svg><div class="aw-line-labels"><span>1月</span><span>3月</span><span>5月</span><span>8月</span><span>10月</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">05</span><span class="sec-t">donut</span><span class="sec-d">圆环图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">◕</span><span class="aw-card-title">单据状态分布</span></div><div class="aw-donut-wrap"><div class="aw-donut" style="background:conic-gradient(#16a34a 0 87%,#3b6ef6 87% 98%,#ef4444 98% 100%)"><div class="aw-donut-c"><b>1284</b><span>总计</span></div></div><div class="aw-legend"><div class="aw-legend-row"><i style="background:#16a34a"></i><span class="aw-legend-name">已完成</span><b>1117</b><span class="aw-legend-pc">87%</span></div><div class="aw-legend-row"><i style="background:#3b6ef6"></i><span class="aw-legend-name">处理中</span><b>144</b><span class="aw-legend-pc">11%</span></div><div class="aw-legend-row"><i style="background:#ef4444"></i><span class="aw-legend-name">异常</span><b>23</b><span class="aw-legend-pc">2%</span></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">06</span><span class="sec-t">progress</span><span class="sec-d">进度条</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▤</span><span class="aw-card-title">完成进度</span></div><div class="aw-prog"><div class="aw-prog-h"><span>本月目标</span><b style="color:#3b6ef6">78%</b></div><div class="aw-track"><div class="aw-fill" style="width:78%"></div></div></div><div class="aw-prog"><div class="aw-prog-h"><span>季度计划</span><b style="color:#16a34a">64%</b></div><div class="aw-track"><div class="aw-fill" style="width:64%;background:#16a34a"></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">07</span><span class="sec-t">alert</span><span class="sec-d">提示条</span></div><div class="sec-b"><div class="aw"><div class="aw-alert"><span>⚠️</span><span><b>库存预警　</b>3 个物料库存低于安全线，建议尽快补货。</span></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">08</span><span class="sec-t">timeline</span><span class="sec-d">时间轴</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">⌁</span><span class="aw-card-title">处理进度</span></div><div class="aw-timeline"><div class="aw-ti"><span class="aw-ti-dot">✓</span><div class="aw-ti-body"><div class="aw-ti-title">提交</div><div class="aw-ti-desc">申请人提交单据</div></div></div><div class="aw-ti"><span class="aw-ti-dot">✓</span><div class="aw-ti-body"><div class="aw-ti-title">审核</div><div class="aw-ti-desc">部门主管审核通过</div></div></div><div class="aw-ti"><span class="aw-ti-dot">✓</span><div class="aw-ti-body"><div class="aw-ti-title">出货</div><div class="aw-ti-desc">仓库已出库</div></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">09</span><span class="sec-t">steps</span><span class="sec-d">步骤条</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">⇥</span><span class="aw-card-title">流程步骤</span></div><div class="aw-steps"><div class="aw-step done"><span class="aw-step-n">✓</span><span class="aw-step-t">提交</span></div><span class="aw-stepline"></span><div class="aw-step cur"><span class="aw-step-n">2</span><span class="aw-step-t">审核</span></div><span class="aw-stepline"></span><div class="aw-step"><span class="aw-step-n">3</span><span class="aw-step-t">出货</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">10</span><span class="sec-t">cards</span><span class="sec-d">快捷卡片</span></div><div class="sec-b"><div class="aw"><div class="aw-cards"><div class="aw-quick" style="--c:#3b6ef6;--cb:#eef3ff"><div class="aw-quick-ic">📄</div><div class="aw-quick-title">查询订单</div><div class="aw-quick-desc">按单号查询订单状态</div></div><div class="aw-quick" style="--c:#16a34a;--cb:#eafaf0"><div class="aw-quick-ic">📊</div><div class="aw-quick-title">导出报表</div><div class="aw-quick-desc">导出月度统计报表</div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">11</span><span class="sec-t">statgrid</span><span class="sec-d">新·统计网格</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">统计概览</span></div><div class="aw-statgrid"><div class="aw-statitem" style="--c:#3b6ef6;--cb:#eef3ff"><div class="aw-staticon">▦</div><div><div class="aw-statlabel">订单</div><div class="aw-statval">1,284</div><div class="aw-statsub">本月</div></div></div><div class="aw-statitem" style="--c:#16a34a;--cb:#eafaf0"><div class="aw-staticon">¥</div><div><div class="aw-statlabel">金额</div><div class="aw-statval">286.0万</div><div class="aw-statsub">本月</div></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">12</span><span class="sec-t">areachart</span><span class="sec-d">新·面积图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">〰</span><span class="aw-card-title">累计出货</span><span class="aw-card-sub">面积图</span></div><div class="aw-line-wrap"><svg class="aw-line" viewBox="0 0 600 190" preserveAspectRatio="none"><line x1="12" y1="14" x2="588" y2="14" stroke="#eef1f6"/><line x1="12" y1="61" x2="588" y2="61" stroke="#eef1f6"/><line x1="12" y1="108" x2="588" y2="108" stroke="#eef1f6"/><path d="M12 150 L160 130 L300 120 L440 80 L588 40 L588 170 L12 170 Z" class="aw-area"/><path d="M12 150 L160 130 L300 120 L440 80 L588 40" class="aw-linepath"/></svg></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">13</span><span class="sec-t">stackedbar</span><span class="sec-d">新·堆叠柱状图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▥</span><span class="aw-card-title">分类构成</span></div><div class="aw-chart"><div class="aw-stackbars"><div class="aw-stackcol"><div class="aw-stacktotal"><div class="aw-stackseg" style="height:45%;background:#16a34a"></div><div class="aw-stackseg" style="height:25%;background:#3b6ef6"></div></div><div class="aw-stacklabel">1月</div></div><div class="aw-stackcol"><div class="aw-stacktotal"><div class="aw-stackseg" style="height:60%;background:#16a34a"></div><div class="aw-stackseg" style="height:18%;background:#3b6ef6"></div></div><div class="aw-stacklabel">2月</div></div></div><div class="aw-stacklegend"><span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#16a34a;margin-right:5px"></i>已完成</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#3b6ef6;margin-right:5px"></i>处理中</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">14</span><span class="sec-t">horizontalbar</span><span class="sec-d">新·横向条形图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▤</span><span class="aw-card-title">区域排行</span></div><div class="aw-hbars"><div class="aw-hbar"><span class="aw-hbar-label">华东</span><div class="aw-hbar-track"><div class="aw-hbar-fill" style="width:90%"></div></div><span class="aw-hbar-val">820</span></div><div class="aw-hbar"><span class="aw-hbar-label">华南</span><div class="aw-hbar-track"><div class="aw-hbar-fill" style="width:64%"></div></div><span class="aw-hbar-val">610</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">15</span><span class="sec-t">scatterchart</span><span class="sec-d">新·散点图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">•</span><span class="aw-card-title">相关性分析</span></div><div class="aw-scatter-wrap"><svg class="aw-scatter" viewBox="0 0 600 220"><line x1="40" y1="20" x2="580" y2="20" stroke="#eef1f6"/><line x1="40" y1="80" x2="580" y2="80" stroke="#eef1f6"/><circle cx="80" cy="180" r="5" class="aw-scatter-dot"/><circle cx="180" cy="150" r="5" class="aw-scatter-dot"/><circle cx="300" cy="120" r="5" class="aw-scatter-dot"/><circle cx="420" cy="80" r="5" class="aw-scatter-dot"/><circle cx="520" cy="50" r="5" class="aw-scatter-dot"/></svg></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">16</span><span class="sec-t">radar</span><span class="sec-d">新·雷达图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">◈</span><span class="aw-card-title">多维评分</span></div><div class="aw-radar-wrap"><svg class="aw-radar" viewBox="0 0 300 300"><polygon points="150,30 270,150 150,270 30,150" class="aw-radar-ring"/><polygon points="150,60 240,150 150,240 60,150" class="aw-radar-ring"/><polygon points="150,24 264,150 150,120 60,150" fill="#3b6ef622" stroke="#3b6ef6" stroke-width="2"/><text x="150" y="18" class="aw-radar-label">质量</text><text x="282" y="153" class="aw-radar-label">成本</text><text x="150" y="288" class="aw-radar-label">交期</text><text x="18" y="153" class="aw-radar-label">服务</text></svg></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">17</span><span class="sec-t">heatmap</span><span class="sec-d">新·热力图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▩</span><span class="aw-card-title">时段活跃度</span></div><div class="aw-heat"><div class="aw-heat-row"><span class="aw-heat-rowhead"></span><span class="aw-heat-colhead">上午</span><span class="aw-heat-colhead">下午</span><span class="aw-heat-colhead">晚上</span></div><div class="aw-heat-row"><span class="aw-heat-rowhead">周一</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.35)">2</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.75)">6</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.55)">4</span></div><div class="aw-heat-row"><span class="aw-heat-rowhead">周二</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.9)">8</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.2)">1</span><span class="aw-heat-cell" style="background:rgba(59,110,246,.45)">3</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">18</span><span class="sec-t">gauge</span><span class="sec-d">新·仪表盘</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">◔</span><span class="aw-card-title">目标达成</span></div><div class="aw-gauge-wrap"><svg class="aw-gauge" viewBox="0 0 200 120"><path d="M20 100 A80 80 0 0 1 180 100" class="aw-gauge-bg"/><path d="M20 100 A80 80 0 0 1 165 55" class="aw-gauge-fg" style="stroke:#3b6ef6"/><text x="100" y="86" text-anchor="middle" class="aw-gauge-val">78%</text></svg><div class="aw-gauge-label">% · 目标 100</div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">19</span><span class="sec-t">funnel</span><span class="sec-d">新·漏斗图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▽</span><span class="aw-card-title">转化漏斗</span></div><div class="aw-funnel"><div class="aw-funnel-row"><div class="aw-funnel-bar" style="width:100%;background:#3b6ef6">访问 · 1000</div></div><div class="aw-funnel-row"><div class="aw-funnel-bar" style="width:75%;background:#5b8def">注册 · 620</div></div><div class="aw-funnel-row"><div class="aw-funnel-bar" style="width:55%;background:#7aa7f7">下单 · 180</div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">20</span><span class="sec-t">treemap</span><span class="sec-d">新·矩形树图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">分类占比</span></div><div class="aw-treemap"><div class="aw-treeitem" style="background:#3b6ef6"><span>A类</span><b>320</b></div><div class="aw-treeitem" style="background:#16a34a"><span>B类</span><b>180</b></div><div class="aw-treeitem" style="background:#f59e0b"><span>C类</span><b>90</b></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">21</span><span class="sec-t">pie</span><span class="sec-d">新·饼图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">●</span><span class="aw-card-title">占比分布</span></div><div class="aw-donut-wrap"><div class="aw-donut" style="background:conic-gradient(#3b6ef6 0 60%,#16a34a 60% 100%)"><div class="aw-donut-c"><b>50</b><span>总计</span></div></div><div class="aw-legend"><div class="aw-legend-row"><i style="background:#3b6ef6"></i><span class="aw-legend-name">A</span><b>30</b><span class="aw-legend-pc">60%</span></div><div class="aw-legend-row"><i style="background:#16a34a"></i><span class="aw-legend-name">B</span><b>20</b><span class="aw-legend-pc">40%</span></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">22</span><span class="sec-t">histogram</span><span class="sec-d">新·直方图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▧</span><span class="aw-card-title">数值分布</span></div><div class="aw-chart"><div class="aw-bars"><div class="aw-barcol"><div class="aw-bar" style="height:40%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:75%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:95%"></div></div><div class="aw-barcol"><div class="aw-bar" style="height:55%"></div></div></div><div class="aw-xlabels"><span>0-10</span><span>10-20</span><span>20-30</span><span>30-40</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">23</span><span class="sec-t">sparkline</span><span class="sec-d">新·迷你走势</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">〜</span><span class="aw-card-title">本周走势</span></div><div class="aw-sparks"><div class="aw-spark"><span class="aw-spark-label">订单</span><svg class="aw-spark-svg" viewBox="0 0 120 30"><path d="M0 22 L24 18 L48 20 L72 12 L96 8 L120 6" class="aw-spark-line" style="stroke:#3b6ef6"/></svg><span class="aw-spark-val">6</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">24</span><span class="sec-t">bullet</span><span class="sec-d">新·子弹图</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▮</span><span class="aw-card-title">达成 vs 目标</span></div><div class="aw-bullets"><div class="aw-bullet"><div class="aw-bullet-h"><span>销售达成</span><b>78 / 100</b></div><div class="aw-bullet-track"><div class="aw-bullet-fill" style="width:78%"></div><span class="aw-bullet-target" style="left:100%"></span></div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">25</span><span class="sec-t">compared</span><span class="sec-d">新·对比卡</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">⇄</span><span class="aw-card-title">环比对比</span></div><div class="aw-compare"><div class="aw-compare-side"><span>上月</span><b>1,120</b></div><div class="aw-compare-mid up">+14.6%</div><div class="aw-compare-side"><span>本月</span><b>1,284</b></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">26</span><span class="sec-t">kpilist</span><span class="sec-d">新·指标清单</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">☰</span><span class="aw-card-title">指标清单</span></div><div class="aw-kpilist"><div class="aw-kpilist-row"><span class="aw-kpilist-label">出货单总数</span><b>1,284</b><span class="aw-kpilist-change">+12%</span></div><div class="aw-kpilist-row"><span class="aw-kpilist-label">平均单价</span><b>2,228</b><span class="aw-kpilist-change">-2%</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">27</span><span class="sec-t">checklist</span><span class="sec-d">新·检查清单</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">☑</span><span class="aw-card-title">检查清单</span></div><div class="aw-checklist"><div class="aw-check-row done"><span class="aw-check-box">✓</span><span>完成事项</span></div><div class="aw-check-row"><span class="aw-check-box"></span><span>待办事项</span></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">28</span><span class="sec-t">grid</span><span class="sec-d">新·网格卡片</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">▦</span><span class="aw-card-title">网格卡片</span></div><div class="aw-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="aw-grid-item"><div class="aw-grid-ic">📄</div><div class="aw-grid-title">项1</div><div class="aw-grid-desc">说明</div></div><div class="aw-grid-item"><div class="aw-grid-ic">📊</div><div class="aw-grid-title">项2</div><div class="aw-grid-desc">说明</div></div><div class="aw-grid-item"><div class="aw-grid-ic">🔍</div><div class="aw-grid-title">项3</div><div class="aw-grid-desc">说明</div></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">29</span><span class="sec-t">ranking</span><span class="sec-d">新·排行榜</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">🏆</span><span class="aw-card-title">客户排行</span></div><div class="aw-ranking"><div class="aw-rank-row"><span class="aw-rank-no r1">1</span><span class="aw-rank-label">苏州明远科技</span><b class="aw-rank-val">980</b></div><div class="aw-rank-row"><span class="aw-rank-no r2">2</span><span class="aw-rank-label">上海恒信实业</span><b class="aw-rank-val">870</b></div><div class="aw-rank-row"><span class="aw-rank-no r3">3</span><span class="aw-rank-label">宁波海达电子</span><b class="aw-rank-val">760</b></div></div></div></div></div></div>
+
+    <div class="sec"><div class="sec-h"><span class="sec-n">30</span><span class="sec-t">tree</span><span class="sec-d">新·树形结构</span></div><div class="sec-b"><div class="aw"><div class="aw-card"><div class="aw-card-head"><span class="aw-card-ico">🌳</span><span class="aw-card-title">组织架构</span></div><div class="aw-tree"><div><div class="aw-tree-label">集团总部</div><div class="aw-tree-children"><div class="aw-tree-leaf">研发中心</div><div class="aw-tree-leaf">营销中心</div><div class="aw-tree-leaf">供应链中心</div></div></div></div></div></div></div></div>
+
+  </div>
+</div>
+</body>
+</html>
