@@ -434,3 +434,17 @@ CREATE TABLE IF NOT EXISTS kb_file_approval (
 CREATE INDEX idx_file_approval_run ON kb_file_approval(run_id, status);
 CREATE INDEX idx_file_approval_status ON kb_file_approval(status);
 
+
+CREATE TABLE IF NOT EXISTS kb_ai_memory (
+    id            VARCHAR(64)   PRIMARY KEY,
+    principal     VARCHAR(128)  NOT NULL,
+    kind          VARCHAR(32)   DEFAULT 'fact',
+    title         VARCHAR(255),
+    content       TEXT,
+    hit_count     INT           DEFAULT 0,
+    enabled       INT           DEFAULT 1,
+    last_used_at  DATETIME,
+    created_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_memory_principal ON kb_ai_memory(principal, enabled);
