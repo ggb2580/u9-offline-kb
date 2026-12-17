@@ -530,6 +530,10 @@ function stop() {
 
 const copiedId = ref(null)
 
+function onWidgetAsk(type) {
+  send('把上面这个 ' + type + ' 组件换一种更合适的组件重新展示一下')
+}
+
 function copyAnswer(msg) {
   const text = String(msg.content || '').replace(/```widget[\s\S]*?```/g, '').trim()
   copiedId.value = msg.id
@@ -904,7 +908,7 @@ onMounted(async () => {
               </div>
               <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
                 <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text, m.sources)"></div>
-                <AiWidget v-else :type="seg.widget.type" :data="seg.widget" />
+                <AiWidget v-else :type="seg.widget.type" :data="seg.widget" @ask="onWidgetAsk" />
               </template>
               <span v-if="m.role === 'assistant' && generating && m.id === messages[messages.length - 1].id" class="ai-caret"></span>
               <div v-if="m.role === 'assistant' && !generating && m.elapsedMs" class="ai-meta">

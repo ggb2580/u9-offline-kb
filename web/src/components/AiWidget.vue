@@ -5,6 +5,16 @@ const props = defineProps({
   type: { type: String, default: '' },
   data: { type: Object, default: () => ({}) }
 })
+const emit = defineEmits(['ask'])
+const copied = ref(false)
+function copyData() {
+  try {
+    const text = JSON.stringify(props.data, null, 2)
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1200)
+  } catch (e) { void e }
+}
 
 const toneColor = { primary: '#3b6ef6', success: '#16a34a', warning: '#f59e0b', danger: '#ef4444', info: '#3b6ef6' }
 const toneSoft = { primary: '#eef3ff', success: '#eafaf0', warning: '#fff7e8', danger: '#fef0f0', info: '#eef3ff' }
@@ -248,6 +258,11 @@ function prettyData() {
 
 <template>
   <div class="aw">
+    <div class="aw-toolbar">
+      <span class="aw-type">{{ normType }}</span>
+      <button class="aw-tb-btn" @click="copyData">{{ copied ? '已复制' : '复制数据' }}</button>
+      <button class="aw-tb-btn" @click="emit('ask', normType)">换个组件</button>
+    </div>
     <div v-if="normType === 'kpi'" class="aw-kpis">
       <div v-for="(it, i) in items" :key="i" class="aw-kpi" :style="{ '--c': valColor(it.tone), '--cb': softColor(it.tone) }">
         <div class="aw-kpi-top"><span class="aw-kpi-label">{{ it.label }}</span><span class="aw-kpi-ic">{{ it.icon || '▦' }}</span></div>
@@ -559,7 +574,12 @@ function prettyData() {
 </template>
 
 <style scoped>
-.aw { margin: 10px 0; font-size: 13px; }
+.aw { margin: 10px 0; font-size: 13px; position: relative; }
+.aw-toolbar { display: flex; align-items: center; gap: 8px; padding: 2px 2px 6px; opacity: .35; transition: opacity .15s; }
+.aw:hover .aw-toolbar { opacity: 1; }
+.aw-type { font-size: 10px; color: #b0b8c6; background: #f5f7fa; border-radius: 5px; padding: 1px 6px; letter-spacing: .3px; }
+.aw-tb-btn { border: 1px solid #e8ecf3; background: #fff; border-radius: 6px; font-size: 10.5px; color: #6b7688; padding: 2px 7px; cursor: pointer; }
+.aw-tb-btn:hover { border-color: #3b6ef6; color: #3b6ef6; }
 .aw-card { border: 1px solid #e8ecf3; border-radius: 10px; background: #fff; overflow: hidden; }
 .aw-card-head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; background: linear-gradient(100deg,#f8f9ff,#fff); border-bottom: 1px solid #eef1f6; }
 .aw-card-ico { color: #3b6ef6; font-size: 15px; }
