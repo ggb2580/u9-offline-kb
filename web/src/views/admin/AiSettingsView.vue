@@ -32,6 +32,8 @@ const form = ref({
   aiAgentEnabled: '0',
   aiAgentMaxRounds: '3',
   outboundHostAllowList: '',
+  webSearchBaseUrl: '',
+  webSearchApiKey: '',
   priceJson: '[]'
 })
 
@@ -111,6 +113,8 @@ async function load() {
       aiAgentEnabled: data.aiAgentEnabled || '0',
       aiAgentMaxRounds: data.aiAgentMaxRounds || '3',
       outboundHostAllowList: data.outboundHostAllowList || '',
+      webSearchBaseUrl: data.webSearchBaseUrl || '',
+      webSearchApiKey: data.webSearchApiKey || '',
       priceJson: data.priceJson || '[]'
     }
     try { priceRows.value = JSON.parse(form.value.priceJson) || [] } catch (e) { priceRows.value = [] }
@@ -177,6 +181,8 @@ async function save() {
       aiAgentEnabled: form.value.aiAgentEnabled,
       aiAgentMaxRounds: form.value.aiAgentMaxRounds.trim(),
       outboundHostAllowList: form.value.outboundHostAllowList.trim(),
+      webSearchBaseUrl: form.value.webSearchBaseUrl.trim(),
+      webSearchApiKey: form.value.webSearchApiKey.trim(),
       priceJson: JSON.stringify(priceRows.value.map(r => ({ model: (r.model || '').trim(), in: String(r.in ?? ''), out: String(r.out ?? '') })))
     })
     dirty.value = false

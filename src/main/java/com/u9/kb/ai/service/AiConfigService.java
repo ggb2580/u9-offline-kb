@@ -49,6 +49,8 @@ public class AiConfigService {
         result.put("aiAgentEnabled", settingService.get("aiAgentEnabled", "0"));
         result.put("aiAgentMaxRounds", settingService.get("aiAgentMaxRounds", "3"));
         result.put("outboundHostAllowList", settingService.get("outboundHostAllowList", ""));
+        result.put("webSearchBaseUrl", settingService.get("webSearchBaseUrl", ""));
+        result.put("webSearchApiKey", maskKey(settingService.get("webSearchApiKey", "")));
         result.put("priceJson", buildPriceJson());
         return result;
     }
@@ -117,6 +119,8 @@ public class AiConfigService {
         putIfPresent(mapped, values, "aiAgentEnabled", "aiAgentEnabled");
         putIfPresent(mapped, values, "aiAgentMaxRounds", "aiAgentMaxRounds");
         putIfPresent(mapped, values, "outboundHostAllowList", "outboundHostAllowList");
+        putIfPresent(mapped, values, "webSearchBaseUrl", "webSearchBaseUrl");
+        putSecretIfChanged(mapped, values, "webSearchApiKey", "webSearchApiKey");
         settingService.update(mapped);
         if (values.containsKey("priceJson")) {
             applyPrices(values.get("priceJson"));
