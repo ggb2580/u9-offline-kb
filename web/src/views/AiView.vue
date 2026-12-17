@@ -417,7 +417,23 @@ async function streamAnswer(session, history, queryText) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
-        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now(), sources: [] })
+        session.messages.push({ id: answerId, role: 'assistant', content: '', time: Date.now(), sources: [], toolSteps: [] })
+      } else if (evt.type === 'TOOL_CALL_START') {
+        if (answerId) {
+          const msg = session.messages.find(m => m.id === answerId)
+          if (msg) {
+            if (!msg.toolSteps) msg.toolSteps = []
+            msg.toolSteps.push({ id: evt.toolCallId, name: evt.name, args: evt.args, status: 'running' })
+          }
+        }
+      } else if (evt.type === 'TOOL_CALL_END') {
+        if (answerId) {
+          const msg = session.messages.find(m => m.id === answerId)
+          if (msg) {
+            const step = (msg.toolSteps || []).find(s => s.id === evt.toolCallId)
+            if (step) { step.status = evt.ok ? 'done' : 'error'; step.result = evt.result }
+          }
+        }
       } else if (evt.type === 'TEXT_MESSAGE_CONTENT') {
         answer += evt.delta || ''
         if (answerId) {
@@ -820,6 +836,21 @@ onMounted(async () => {
                   <span v-else-if="f.status === 'uploading'" class="ai-file-state">解析中</span>
                   <svg v-else class="ai-file-eye" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
+              </div>
+              <div v-if="m.role === 'assistant' && m.toolSteps && m.toolSteps.length" class="ai-tool-steps">
+                <div v-for="step in m.toolSteps" :key="step.id" class="ai-tool-step" :class="step.status">
+                  <span class="ai-tool-ico">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.6-2.6a5 5 0 0 1-6.9 6.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a5 5 0 0 1 6.9-6.9z"/></svg>
+                  </span>
+                  <div class="ai-tool-body">
+                    <div class="ai-tool-line">
+                      <span class="ai-tool-name">{{ step.name }}</span>
+                      <span class="ai-tool-state">{{ step.status === 'running' ? '调用中' : (step.status === 'done' ? '已完成' : '失败') }}</span>
+                    </div>
+                    <div class="ai-tool-args">{{ step.args }}</div>
+                    <div v-if="step.status !== 'running' && step.result" class="ai-tool-result">{{ step.result }}</div>
+                  </div>
+                </div>
               </div>
               <template v-for="(seg, idx) in parseContent(m.content)" :key="idx">
                 <div v-if="seg.type === 'text'" class="ai-bubble-text" v-html="formatText(seg.text, m.sources)"></div>

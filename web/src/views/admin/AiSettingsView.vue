@@ -29,6 +29,8 @@ const form = ref({
   fallbackModels: '',
   auditEnabled: '0',
   maskEnabled: '0',
+  aiAgentEnabled: '0',
+  aiAgentMaxRounds: '3',
   outboundHostAllowList: '',
   priceJson: '[]'
 })
@@ -106,6 +108,8 @@ async function load() {
       fallbackModels: data.fallbackModels || '',
       auditEnabled: data.auditEnabled || '0',
       maskEnabled: data.maskEnabled || '0',
+      aiAgentEnabled: data.aiAgentEnabled || '0',
+      aiAgentMaxRounds: data.aiAgentMaxRounds || '3',
       outboundHostAllowList: data.outboundHostAllowList || '',
       priceJson: data.priceJson || '[]'
     }
@@ -170,6 +174,8 @@ async function save() {
       fallbackModels: form.value.fallbackModels.trim(),
       auditEnabled: form.value.auditEnabled,
       maskEnabled: form.value.maskEnabled,
+      aiAgentEnabled: form.value.aiAgentEnabled,
+      aiAgentMaxRounds: form.value.aiAgentMaxRounds.trim(),
       outboundHostAllowList: form.value.outboundHostAllowList.trim(),
       priceJson: JSON.stringify(priceRows.value.map(r => ({ model: (r.model || '').trim(), in: String(r.in ?? ''), out: String(r.out ?? '') })))
     })
@@ -353,6 +359,23 @@ onMounted(load)
           <option value="1">开启（手机号/身份证脱敏）</option>
         </select>
       </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">Agent 工具循环</div>
+      <div class="sec-card-desc">开启后模型可在回答时调用只读工具（知识库检索、文档统计），并根据工具结果继续推理。需所选模型支持 tool_calls / function calling，否则请保持关闭。</div>
+      <div class="sec-row">
+        <label>启用工具循环</label>
+        <select v-model="form.aiAgentEnabled" @change="markDirty">
+          <option value="0">关闭</option>
+          <option value="1">开启（需模型支持 tool_calls）</option>
+        </select>
+      </div>
+      <div class="sec-row">
+        <label>最大循环轮次</label>
+        <input type="number" min="1" max="5" v-model="form.aiAgentMaxRounds" @input="markDirty" />
+      </div>
+      <div class="sec-hint">工具调用过程会在前台以步骤卡片展示。轮次越多，单次问答可能消耗越多 token。</div>
     </div>
 
     <div class="sec-card">

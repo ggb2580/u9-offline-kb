@@ -30,8 +30,11 @@ public class DocStatsTool implements AgentTool {
     }
 
     @Override
-    public Map<String, String> parameters() {
-        return Map.of();
+    public Map<String, Object> parameters() {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", Map.of());
+        return schema;
     }
 
     @Override

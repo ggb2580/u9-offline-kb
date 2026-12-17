@@ -46,6 +46,8 @@ public class AiConfigService {
         result.put("fallbackModels", settingService.get("fallbackModels", ""));
         result.put("auditEnabled", settingService.get("auditEnabled", "0"));
         result.put("maskEnabled", settingService.get("maskEnabled", "0"));
+        result.put("aiAgentEnabled", settingService.get("aiAgentEnabled", "0"));
+        result.put("aiAgentMaxRounds", settingService.get("aiAgentMaxRounds", "3"));
         result.put("outboundHostAllowList", settingService.get("outboundHostAllowList", ""));
         result.put("priceJson", buildPriceJson());
         return result;
@@ -112,6 +114,8 @@ public class AiConfigService {
         putIfPresent(mapped, values, "fallbackModels", "fallbackModels");
         putIfPresent(mapped, values, "auditEnabled", "auditEnabled");
         putIfPresent(mapped, values, "maskEnabled", "maskEnabled");
+        putIfPresent(mapped, values, "aiAgentEnabled", "aiAgentEnabled");
+        putIfPresent(mapped, values, "aiAgentMaxRounds", "aiAgentMaxRounds");
         putIfPresent(mapped, values, "outboundHostAllowList", "outboundHostAllowList");
         settingService.update(mapped);
         if (values.containsKey("priceJson")) {

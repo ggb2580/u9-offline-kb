@@ -8,9 +8,15 @@ public interface AgentTool {
 
     String description();
 
-    Map<String, String> parameters();
+    Map<String, Object> parameters();
+
+    default Result execute(Map<String, Object> args, ToolContext context) {
+        return execute(args);
+    }
 
     Result execute(Map<String, Object> args);
+
+    record ToolContext(String sessionId, String principal) {}
 
     record Result(boolean ok, String content, String error) {
         public static Result success(String content) {
