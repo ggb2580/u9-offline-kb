@@ -51,6 +51,7 @@ public class AiConfigService {
         result.put("outboundHostAllowList", settingService.get("outboundHostAllowList", ""));
         result.put("webSearchBaseUrl", settingService.get("webSearchBaseUrl", ""));
         result.put("webSearchApiKey", maskKey(settingService.get("webSearchApiKey", "")));
+        result.put("sandboxCommandAllowList", settingService.get("sandboxCommandAllowList", "ls,cat,pwd,head,tail,echo,date,whoami,uname"));
         result.put("priceJson", buildPriceJson());
         return result;
     }
