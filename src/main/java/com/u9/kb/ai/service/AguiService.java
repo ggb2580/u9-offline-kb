@@ -9,6 +9,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
@@ -104,6 +105,8 @@ public class AguiService {
             new ThreadPoolExecutor.AbortPolicy());
 
     private final Map<AtomicBoolean, RunHandle> handles = new ConcurrentHashMap<>();
+    private final AiRunService aiRunService;
+    private final java.util.concurrent.atomic.AtomicInteger toolStepsCounter = new java.util.concurrent.atomic.AtomicInteger();
 
     private static final class UsageCell {
         volatile int prompt;
@@ -158,7 +161,8 @@ public class AguiService {
                        com.u9.kb.rag.pipeline.ContextMergeService contextMergeService,
                        com.u9.kb.rag.pipeline.ContextBuilder contextBuilder,
                        com.u9.kb.ai.service.UsageService usageService,
-                       com.u9.kb.agent.AgentToolRegistry agentToolRegistry) {
+                       com.u9.kb.agent.AgentToolRegistry agentToolRegistry,
+                       AiRunService aiRunService) {
         this.configService = configService;
         this.usageService = usageService;
         this.objectMapper = objectMapper;
@@ -168,6 +172,7 @@ public class AguiService {
         this.contextMergeService = contextMergeService;
         this.contextBuilder = contextBuilder;
         this.agentToolRegistry = agentToolRegistry;
+        this.aiRunService = aiRunService;
     }
 
     public SseEmitter run(AguiRunRequest request) {
@@ -208,6 +213,11 @@ public class AguiService {
     private void doRun(AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled) {
         String messageId = "m_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String threadId = request != null && request.getThreadId() != null ? request.getThreadId() : "";
+        String visitorId = resolveVisitor(request);
+        String principal = request == null ? null : request.getPrincipal();
+        aiRunService.createRun(messageId, request == null ? null : request.getSessionId(), visitorId,
+                principal == null ? null : principal, principal == null ? null : principalToRole(principal),
+                configService.get("aiModel", "glm-4-flash"));
         if (configService.getBool("auditEnabled", false)) {
             String question = lastUserMessage(request);
             AUDIT.info("AI_AUDIT run={} session={} principal={} question={}",
@@ -267,14 +277,20 @@ public class AguiService {
                              long elapsedMs, boolean success, String error) {
         UsageCell cell = usageByRun.remove(cancelled);
         String sessionId = request == null ? null : request.getSessionId();
+        String model = configService.get("aiModel", "");
+        Integer prompt = 0;
+        Integer completion = 0;
         if (cell != null) {
             if (cell.sessionId != null && !cell.sessionId.isBlank()) sessionId = cell.sessionId;
-            usageService.record(requestId, sessionId, "CHAT", cell.model,
-                    cell.prompt, cell.completion, elapsedMs, success, error);
-        } else {
-            usageService.record(requestId, sessionId, "CHAT", configService.get("aiModel", ""),
-                    0, 0, elapsedMs, success, error);
+            model = cell.model;
+            prompt = cell.prompt;
+            completion = cell.completion;
         }
+        usageService.record(requestId, sessionId, "CHAT", model,
+                prompt, completion, elapsedMs, success, error);
+        int total = prompt + completion;
+        aiRunService.finishRun(requestId, model, prompt, completion, total,
+                BigDecimal.valueOf(total * 0.000001), elapsedMs, success, error);
     }
 
     private String friendlyError(Exception e) {
@@ -581,6 +597,8 @@ public class AguiService {
                 toolMsg.put("tool_call_id", callId);
                 toolMsg.put("content", content == null ? "" : content);
                 toolMessages.add(toolMsg);
+                aiRunService.addStep(messageId, toolStepsCounter.incrementAndGet(), "tool", c.name, argsJson, content,
+                        ok, ok ? null : ("工具执行失败：" + (result.error() == null ? "未知错误" : result.error())));
             }
             assistantMsg.put("tool_calls", toolCallsOut);
             messages.add(assistantMsg);
@@ -650,6 +668,18 @@ public class AguiService {
             return url.substring(0, url.length() - 1);
         }
         return url + "chat/completions";
+    }
+
+    private String resolveVisitor(AguiRunRequest request) {
+        if (request == null) return null;
+        String sid = request.getSessionId();
+        if (sid != null && !sid.isBlank()) return sid;
+        return request.getThreadId();
+    }
+
+    private String principalToRole(String principal) {
+        if (principal == null || principal.isBlank()) return null;
+        return principal.startsWith("admin:") ? principal.substring(6) : null;
     }
 
     private String lastUserMessage(AguiRunRequest request) {

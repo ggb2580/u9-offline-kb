@@ -378,3 +378,38 @@ CREATE TABLE IF NOT EXISTS kb_tenant (
     CONSTRAINT uk_tenant_code UNIQUE (code)
 );
 ALTER TABLE kb_knowledge_base ADD COLUMN tenant_id VARCHAR(64) NULL;
+
+CREATE TABLE IF NOT EXISTS kb_ai_run (
+    id            VARCHAR(64)   PRIMARY KEY,
+    session_id    VARCHAR(64),
+    visitor_id    VARCHAR(64),
+    username      VARCHAR(64),
+    role          VARCHAR(24),
+    model         VARCHAR(128),
+    status        VARCHAR(32)   NOT NULL DEFAULT 'running',
+    prompt_tokens INT           DEFAULT 0,
+    completion_tokens INT      DEFAULT 0,
+    total_tokens  INT           DEFAULT 0,
+    cost          DECIMAL(18,6) DEFAULT 0,
+    elapsed_ms    BIGINT        DEFAULT 0,
+    success       BOOLEAN       DEFAULT TRUE,
+    error         VARCHAR(1024),
+    created_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_run_session ON kb_ai_run(session_id, created_at);
+CREATE INDEX idx_ai_run_created ON kb_ai_run(created_at);
+
+CREATE TABLE IF NOT EXISTS kb_ai_run_step (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    run_id        VARCHAR(64)  NOT NULL,
+    step_index    INT          NOT NULL,
+    step_type     VARCHAR(32)  NOT NULL,
+    name          VARCHAR(128),
+    args_json     MEDIUMTEXT,
+    result_json   MEDIUMTEXT,
+    ok            BOOLEAN      DEFAULT TRUE,
+    error         VARCHAR(1024),
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_run_step_run ON kb_ai_run_step(run_id, step_index);
