@@ -18,6 +18,7 @@ import ArticleImportView from '../views/admin/ArticleImportView.vue'
 import RagSettingsView from '../views/admin/RagSettingsView.vue'
 import FeedbackView from '../views/admin/FeedbackView.vue'
 import UsageView from '../views/admin/UsageView.vue'
+import AgentAdminView from '../views/admin/AgentAdminView.vue'
 import AccountView from '../views/admin/AccountView.vue'
 import TenantView from '../views/admin/TenantView.vue'
 import KnowledgeBaseView from '../views/admin/KnowledgeBaseView.vue'
@@ -49,6 +50,7 @@ const routes = [
       { path: 'knowledge', name: 'admin-knowledge', component: KnowledgeView },
       { path: 'feedback', name: 'admin-feedback', component: FeedbackView },
       { path: 'usage', name: 'admin-usage', component: UsageView },
+      { path: 'agent', name: 'admin-agent', component: AgentAdminView },
       { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }

@@ -34,6 +34,7 @@ const form = ref({
   outboundHostAllowList: '',
   webSearchBaseUrl: '',
   webSearchApiKey: '',
+  mcpServers: '',
   priceJson: '[]'
 })
 
@@ -114,6 +115,7 @@ async function load() {
       aiAgentMaxRounds: data.aiAgentMaxRounds || '3',
       outboundHostAllowList: data.outboundHostAllowList || '',
       webSearchBaseUrl: data.webSearchBaseUrl || '',
+      mcpServers: data.mcpServers || '',
       webSearchApiKey: data.webSearchApiKey || '',
       priceJson: data.priceJson || '[]'
     }
@@ -181,6 +183,7 @@ async function save() {
       aiAgentEnabled: form.value.aiAgentEnabled,
       aiAgentMaxRounds: form.value.aiAgentMaxRounds.trim(),
       outboundHostAllowList: form.value.outboundHostAllowList.trim(),
+      mcpServers: form.value.mcpServers,
       webSearchBaseUrl: form.value.webSearchBaseUrl.trim(),
       webSearchApiKey: form.value.webSearchApiKey.trim(),
       priceJson: JSON.stringify(priceRows.value.map(r => ({ model: (r.model || '').trim(), in: String(r.in ?? ''), out: String(r.out ?? '') })))
@@ -389,6 +392,10 @@ onMounted(load)
       <div class="sec-card-desc">模型/向量/重排接口只允许访问这些域名，防止密钥被诱导发往恶意地址。逗号分隔，留空则使用内置默认（智谱、DeepSeek、硅基流动、OpenAI、阿里云百炼、Moonshot 及本机）。</div>
       <div class="sec-row">
         <label>允许的域名</label>
+            <label class="field">
+              <span>MCP 服务器配置（每行一个 JSON，stdio 或 http）</span>
+              <textarea v-model="form.mcpServers" rows="4" @input="markDirty" placeholder='{"name":"filesystem","transport":"stdio","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","/data"]}'></textarea>
+            </label>
         <input type="text" v-model="form.outboundHostAllowList" @input="markDirty" placeholder="api.myvendor.com,api.siliconflow.cn" />
       </div>
       <div class="sec-hint">填写自定义厂商域名时建议同时保留默认域名，用英文逗号分隔；填 * 表示允许任意域名（不推荐）。</div>

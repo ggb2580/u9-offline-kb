@@ -15,9 +15,11 @@ import java.util.Map;
 public class AiConfigController {
 
     private final AiConfigService configService;
+    private final org.springframework.context.ApplicationContext applicationContext;
 
-    public AiConfigController(AiConfigService configService) {
+    public AiConfigController(AiConfigService configService, org.springframework.context.ApplicationContext applicationContext) {
         this.configService = configService;
+        this.applicationContext = applicationContext;
     }
 
     @GetMapping("/config")
@@ -28,6 +30,10 @@ public class AiConfigController {
     @PutMapping("/config")
     public Result<Map<String, String>> update(@RequestBody Map<String, String> body) {
         configService.update(body);
+        try {
+            applicationContext.getBean(com.u9.kb.agent.mcp.McpServerManager.class).connectAll();
+        } catch (Exception ignore) {
+        }
         return Result.ok(configService.getForAdmin());
     }
 
