@@ -372,8 +372,12 @@ public class AguiService {
         String msg = e == null ? "" : String.valueOf(e.getMessage());
         if (msg.toLowerCase().contains("connect timed out")
                 || msg.toLowerCase().contains("connection timed out")
+                || msg.toLowerCase().contains("timed out")
                 || e instanceof java.net.http.HttpConnectTimeoutException) {
-            return "连接大模型接口超时。通常是本机 IPv6 网络栈导致的连接失败，请确认服务启动参数已加 -Djava.net.preferIPv4Stack=true（IDE 里需配到 VM options），或检查网络能否访问该接口地址。";
+            return "连接大模型接口超时。通常是网络波动或本机 IPv6 导致，请检查网络后重试；若持续失败，请确认服务启动参数已加 -Djava.net.preferIPv4Stack=true。";
+        }
+        if (e instanceof ModelCallException) {
+            return "模型调用失败：" + abbreviate(msg, 200);
         }
         return safeMessage(e);
     }
@@ -573,6 +577,11 @@ public class AguiService {
                         return merged;
                     } catch (Exception e) {
                         lastError = e.getMessage();
+                        Throwable cause = e.getCause() != null ? e.getCause() : e;
+                        boolean isConnectTimeout = cause instanceof java.net.http.HttpConnectTimeoutException
+                                || (lastError != null && lastError.toLowerCase().contains("connect timed out"));
+                        // 连接超时属于网络层问题，立刻失败，不重复等待
+                        if (isConnectTimeout) break;
                         continue;
                     }
                     if (r.statusCode() >= 200 && r.statusCode() < 300) {
@@ -585,8 +594,8 @@ public class AguiService {
                 }
             }
             if (response == null) {
-                send(emitter, event("RUN_ERROR", "message", "模型调用失败：" + abbreviate(lastError == null ? "未知错误" : lastError, 200)), cancelled);
-                return merged;
+                String raw = lastError == null ? "未知错误" : lastError;
+                throw new ModelCallException(raw);
             }
             if (handle != null) handle.bindStream(response.body());
             if (cancelled.get()) {
@@ -754,7 +763,7 @@ public class AguiService {
     }
 
     private HttpClient buildHttpClient() {
-        HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15));
+        HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10));
         String proxy = firstNonBlank(
                 System.getenv("HTTPS_PROXY"), System.getenv("https_proxy"),
                 System.getenv("HTTP_PROXY"), System.getenv("http_proxy"));
@@ -1017,5 +1026,12 @@ public class AguiService {
             return e.getClass().getSimpleName();
         }
         return abbreviate(msg, 300);
+    }
+
+    /** 模型调用失败（把底层异常信息带给上层，用于记录与友好提示） */
+    private static final class ModelCallException extends Exception {
+        ModelCallException(String rawMessage) {
+            super(rawMessage == null ? "未知错误" : rawMessage);
+        }
     }
 }
