@@ -40,6 +40,8 @@ const menus = [
   { name: '系统管理', children: [
     { name: '用户管理', path: '/admin/users' },
     { name: '管理员与权限', path: '/admin/accounts', superOnly: true },
+    { name: '租户与隔离', path: '/admin/tenants', adminOnly: true },
+    { name: '知识库管理', path: '/admin/bases' },
     { name: '权限授权', path: '/admin/grants' },
     { name: '安全配置', path: '/admin/security' },
     { name: '知识文档', path: '/admin/knowledge' },
@@ -153,7 +155,7 @@ function goFront() {
               <span>{{ g.name }}</span>
             </div>
             <div v-if="expanded[i] !== false" class="children">
-              <div v-for="item in g.children" :key="item.name" v-show="!item.superOnly || canManage" class="row" :class="{ active: isActive(item) }" @click="go(item)">
+              <div v-for="item in g.children" :key="item.name" v-show="(!item.superOnly || canManage) && (!item.adminOnly || canManage)" class="row" :class="{ active: isActive(item) }" @click="go(item)">
                 <span class="tw empty"></span>
                 <span class="ico doc"></span>
                 <span>{{ item.name }}</span>

@@ -19,6 +19,8 @@ import RagSettingsView from '../views/admin/RagSettingsView.vue'
 import FeedbackView from '../views/admin/FeedbackView.vue'
 import UsageView from '../views/admin/UsageView.vue'
 import AccountView from '../views/admin/AccountView.vue'
+import TenantView from '../views/admin/TenantView.vue'
+import KnowledgeBaseView from '../views/admin/KnowledgeBaseView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: HomeView },
@@ -38,6 +40,8 @@ const routes = [
       { path: 'grants', name: 'admin-grants', component: GrantView },
       { path: 'users', name: 'admin-users', component: UserView },
       { path: 'accounts', name: 'admin-accounts', component: AccountView },
+      { path: 'tenants', name: 'admin-tenants', component: TenantView },
+      { path: 'bases', name: 'admin-bases', component: KnowledgeBaseView },
       { path: 'files', name: 'admin-files', component: FileView },
       { path: 'security', name: 'admin-security', component: SecurityView },
       { path: 'ai', name: 'admin-ai', component: AiSettingsView },

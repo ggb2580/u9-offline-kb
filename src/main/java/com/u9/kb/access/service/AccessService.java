@@ -28,5 +28,7 @@ public interface AccessService {
 
     void setEnabled(Long id, Boolean enabled);
 
+    void setTenant(Long id, String tenantId);
+
     List<String> allModuleCodes();
 }

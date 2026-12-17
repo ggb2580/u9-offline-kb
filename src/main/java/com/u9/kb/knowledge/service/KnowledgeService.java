@@ -226,8 +226,27 @@ public class KnowledgeService {
     }
 
     public List<KnowledgeDoc> list() {
-        return docMapper.selectList(new LambdaQueryWrapper<KnowledgeDoc>()
-                .orderByDesc(KnowledgeDoc::getId));
+        return list(null, null);
+    }
+
+    public List<KnowledgeDoc> list(String tenantId, Long kbId) {
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KnowledgeDoc> q =
+                new LambdaQueryWrapper<KnowledgeDoc>();
+        if (tenantId != null && !tenantId.isBlank()) {
+            q.eq(KnowledgeDoc::getTenantId, tenantId);
+        }
+        if (kbId != null) {
+            q.eq(KnowledgeDoc::getKbId, kbId);
+        }
+        q.orderByDesc(KnowledgeDoc::getId);
+        return docMapper.selectList(q);
+    }
+
+    public void setTenant(Long docId, String tenantId) {
+        KnowledgeDoc doc = docMapper.selectById(docId);
+        if (doc == null) return;
+        doc.setTenantId(tenantId == null || tenantId.isBlank() ? null : tenantId.trim());
+        docMapper.updateById(doc);
     }
 
     public void delete(Long id) {

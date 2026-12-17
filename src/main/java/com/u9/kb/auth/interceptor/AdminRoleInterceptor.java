@@ -53,6 +53,8 @@ public class AdminRoleInterceptor implements HandlerInterceptor {
                 || path.startsWith("/api/rag/config")
                 || path.startsWith("/api/access/grant")
                 || path.startsWith("/api/access/revoke")
+                || path.startsWith("/api/tenants")
+                || path.startsWith("/api/knowledge-bases")
                 || path.startsWith("/api/knowledge")
                 || path.startsWith("/api/articles")
                 || path.startsWith("/api/categories")

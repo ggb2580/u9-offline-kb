@@ -68,17 +68,29 @@ public class HybridRetrievalService {
                 .and(w -> w.isNull(KnowledgeDoc::getSessionId)
                         .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
         if (docs == null) return new ArrayList<>();
+        String tenant = null;
+        java.util.Set<Long> kbScope = null;
         if (principal != null && !principal.isBlank()) {
-            String tenant = principal.startsWith("tenant:") ? principal.substring(7) : null;
-            docs.removeIf(d -> {
-                if (tenant != null && !tenant.isBlank()) {
-                    String t = d.getTenantId();
-                    if (t != null && !t.isBlank() && !t.equals(tenant)) return true;
+            for (String part : principal.split("\\|")) {
+                if (part.startsWith("tenant:")) {
+                    tenant = part.substring(7);
+                } else if (part.startsWith("kb:")) {
+                    try {
+                        kbScope = java.util.Set.of(Long.parseLong(part.substring(3)));
+                    } catch (Exception ignore) {
+                    }
                 }
-                String meta = d.getCustomMetadata();
-                return meta != null && meta.contains("\"acl:deny\"") && meta.contains(principal);
-            });
+            }
         }
+        final String finalTenant = tenant;
+        final java.util.Set<Long> finalKbScope = kbScope;
+        docs.removeIf(d -> {
+            String t = d.getTenantId();
+            if (t != null && !t.isBlank() && !t.equals(finalTenant)) return true;
+            if (finalKbScope != null && d.getKbId() != null && !finalKbScope.contains(d.getKbId())) return true;
+            String meta = d.getCustomMetadata();
+            return meta != null && meta.contains("\"acl:deny\"") && principal != null && meta.contains(principal);
+        });
         return docs;
     }
 

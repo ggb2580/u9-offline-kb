@@ -38,8 +38,15 @@ public class KnowledgeController {
     }
 
     @GetMapping
-    public Result<List<KnowledgeDoc>> list() {
-        return Result.ok(knowledgeService.list());
+    public Result<List<KnowledgeDoc>> list(@RequestParam(required = false) String tenantId,
+                                           @RequestParam(required = false) Long kbId) {
+        return Result.ok(knowledgeService.list(tenantId, kbId));
+    }
+
+    @PutMapping("/{id}/tenant")
+    public Result<Void> setTenant(@PathVariable Long id, @RequestBody(required = false) java.util.Map<String, String> body) {
+        knowledgeService.setTenant(id, body == null ? null : body.get("tenantId"));
+        return Result.ok();
     }
 
     @GetMapping("/{id}")

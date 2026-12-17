@@ -363,3 +363,16 @@ CREATE TABLE IF NOT EXISTS kb_admin_user (
     CONSTRAINT uk_admin_user UNIQUE (username)
 );
 CREATE INDEX idx_admin_user_role ON kb_admin_user(role, deleted);
+
+CREATE TABLE IF NOT EXISTS kb_tenant (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    code          VARCHAR(64)  NOT NULL,
+    name          VARCHAR(200) NOT NULL,
+    description   VARCHAR(1000),
+    enabled       BOOLEAN      DEFAULT TRUE,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0,
+    CONSTRAINT uk_tenant_code UNIQUE (code)
+);
+ALTER TABLE kb_knowledge_base ADD COLUMN tenant_id VARCHAR(64) NULL;

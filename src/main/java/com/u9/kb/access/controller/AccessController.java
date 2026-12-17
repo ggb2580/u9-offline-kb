@@ -62,6 +62,12 @@ public class AccessController {
         return Result.ok();
     }
 
+    @PutMapping("/users/{id}/tenant")
+    public Result<Void> setTenant(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+        accessService.setTenant(id, body.get("tenantId"));
+        return Result.ok();
+    }
+
     @GetMapping("/module-codes")
     public Result<List<String>> moduleCodes() {
         return Result.ok(accessService.allModuleCodes());

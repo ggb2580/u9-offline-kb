@@ -168,6 +168,17 @@ public class AccessServiceImpl extends ServiceImpl<UserModuleMapper, UserModule>
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void setTenant(Long id, String tenantId) {
+        KbUser user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
+        }
+        user.setTenantId(tenantId == null || tenantId.isBlank() ? null : tenantId.trim());
+        userMapper.updateById(user);
+    }
+
+    @Override
     public List<String> allModuleCodes() {
         return baseMapper.selectDistinctModuleCodes();
     }

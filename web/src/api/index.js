@@ -116,6 +116,7 @@ export const accessApi = {
   granted: account => request.get('/access/granted', { params: { account } }),
   users: () => request.get('/access/users'),
   setEnabled: (id, enabled) => request.put(`/access/users/${id}/enabled`, { enabled }),
+  setTenant: (id, tenantId) => request.put(`/access/users/${id}/tenant`, { tenantId }),
   moduleCodes: () => request.get('/access/module-codes'),
   grant: data => request.post('/access/grant', data),
   revoke: data => request.post('/access/revoke', data)
@@ -153,13 +154,29 @@ export const ragApi = {
   saveConfig: data => request.put('/rag/config', data)
 }
 
+export const tenantApi = {
+  list: () => request.get('/tenants'),
+  create: data => request.post('/tenants', data),
+  update: (id, data) => request.put(`/tenants/${id}`, data),
+  remove: id => request.delete(`/tenants/${id}`)
+}
+
+export const knowledgeBaseApi = {
+  list: tenantId => request.get('/knowledge-bases', { params: { tenantId } }),
+  get: id => request.get(`/knowledge-bases/${id}`),
+  create: data => request.post('/knowledge-bases', data),
+  update: (id, data) => request.put(`/knowledge-bases/${id}`, data),
+  remove: id => request.delete(`/knowledge-bases/${id}`)
+}
+
 export const usageApi = {
   stats: () => request.get('/admin/usage/stats'),
   balance: () => request.get('/admin/usage/balance')
 }
 
 export const knowledgeApi = {
-  list: () => request.get('/knowledge'),
+  list: params => request.get('/knowledge', { params }),
+  setTenant: (id, tenantId) => request.put(`/knowledge/${id}/tenant`, { tenantId }),
   get: id => request.get(`/knowledge/${id}`),
   upload: file => {
     const form = new FormData()

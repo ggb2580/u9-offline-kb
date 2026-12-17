@@ -43,6 +43,8 @@ public class KnowledgeBase {
 
     private String description;
 
+    private String tenantId;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

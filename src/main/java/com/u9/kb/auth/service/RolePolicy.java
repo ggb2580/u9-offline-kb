@@ -40,7 +40,10 @@ public class RolePolicy {
                 || path.startsWith("/api/ai/config")
                 || path.startsWith("/api/rag/config")
                 || path.startsWith("/api/access/grant")
-                || path.startsWith("/api/access/revoke")) {
+                || path.startsWith("/api/access/revoke")
+                || (path.startsWith("/api/access/users/") && path.endsWith("/tenant"))
+                || path.startsWith("/api/tenants")
+                || path.startsWith("/api/knowledge-bases")) {
             return lv >= level(ADMIN);
         }
         if (path.startsWith("/api/knowledge")
