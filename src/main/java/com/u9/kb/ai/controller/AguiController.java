@@ -26,11 +26,10 @@ public class AguiController {
     public SseEmitter run(@RequestBody(required = false) AguiRunRequest request,
                           HttpServletRequest httpRequest) {
         AguiRunRequest req = request == null ? new AguiRunRequest() : request;
+        // principal 一律由服务端根据登录身份派生，忽略客户端传入值，防止租户越权。
         String token = TokenService.fromHeader(httpRequest.getHeader("Authorization"));
-        String owner = tokenService.isValid(token) ? tokenService.owner(token) : "";
-        if (owner != null && !owner.isBlank() && (req.getPrincipal() == null || req.getPrincipal().isBlank())) {
-            req.setPrincipal(owner);
-        }
+        String role = tokenService.isValid(token) ? tokenService.role(token) : null;
+        req.setPrincipal(role == null || role.isBlank() ? null : "admin:" + role);
         return aguiService.run(req);
     }
 }

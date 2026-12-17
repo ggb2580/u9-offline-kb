@@ -68,23 +68,14 @@ public class HybridRetrievalService {
                 .and(w -> w.isNull(KnowledgeDoc::getSessionId)
                         .or(sessionId != null && !sessionId.isBlank(), s -> s.eq(KnowledgeDoc::getSessionId, sessionId))));
         if (docs == null) return new ArrayList<>();
-        String tenant = null;
-        java.util.Set<Long> kbScope = null;
-        if (principal != null && !principal.isBlank()) {
-            for (String part : principal.split("\\|")) {
-                if (part.startsWith("tenant:")) {
-                    tenant = part.substring(7);
-                } else if (part.startsWith("kb:")) {
-                    try {
-                        kbScope = java.util.Set.of(Long.parseLong(part.substring(3)));
-                    } catch (Exception ignore) {
-                    }
-                }
-            }
-        }
+        boolean admin = com.u9.kb.security.PrincipalUtil.isAdmin(principal);
+        String tenant = admin ? null : com.u9.kb.security.PrincipalUtil.tenantOf(principal);
+        java.util.Set<Long> kbScope = admin ? null : com.u9.kb.security.PrincipalUtil.kbScopeOf(principal);
         final String finalTenant = tenant;
         final java.util.Set<Long> finalKbScope = kbScope;
         docs.removeIf(d -> {
+            // 后台账号可见全部文档，不按租户/知识库过滤
+            if (admin) return false;
             String t = d.getTenantId();
             if (t != null && !t.isBlank() && !t.equals(finalTenant)) return true;
             if (finalKbScope != null && d.getKbId() != null && !finalKbScope.contains(d.getKbId())) return true;

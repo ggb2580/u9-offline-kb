@@ -40,6 +40,7 @@ public class AuthController {
         LoginResult result = new LoginResult();
         result.setToken(tokenService.issue(username));
         result.setUsername(username);
+        //TODO ttl过期时间会不会太长了
         result.setExpiresIn(ttlHours * 60 * 60);
         httpRequest.setAttribute("_login_ok", Boolean.TRUE);
         return Result.ok(result);

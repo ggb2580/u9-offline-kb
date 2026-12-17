@@ -44,20 +44,22 @@ public class DocStatsTool implements AgentTool {
 
     @Override
     public Result execute(Map<String, Object> args, ToolContext context) {
-        String tenant = tenantOf(context);
+        String principal = context == null ? null : context.principal();
+        boolean admin = com.u9.kb.security.PrincipalUtil.isAdmin(principal);
+        String tenant = admin ? null : com.u9.kb.security.PrincipalUtil.tenantOf(principal);
         LambdaQueryWrapper<KnowledgeDoc> base = new LambdaQueryWrapper<KnowledgeDoc>()
                 .eq(KnowledgeDoc::getDeleted, 0);
-        if (tenant == null) {
+        if (!admin && tenant == null) {
             base.isNull(KnowledgeDoc::getTenantId);
-        } else {
+        } else if (!admin) {
             base.eq(KnowledgeDoc::getTenantId, tenant);
         }
         Long total = docMapper.selectCount(base);
         LambdaQueryWrapper<KnowledgeDoc> readyQuery = new LambdaQueryWrapper<KnowledgeDoc>()
                 .eq(KnowledgeDoc::getDeleted, 0);
-        if (tenant == null) {
+        if (!admin && tenant == null) {
             readyQuery.isNull(KnowledgeDoc::getTenantId);
-        } else {
+        } else if (!admin) {
             readyQuery.eq(KnowledgeDoc::getTenantId, tenant);
         }
         readyQuery.eq(KnowledgeDoc::getStatus, "READY");
@@ -66,17 +68,5 @@ public class DocStatsTool implements AgentTool {
         data.put("total", total == null ? 0 : total);
         data.put("ready", ready == null ? 0 : ready);
         return Result.success("知识库共 " + data.get("total") + " 篇文档，其中 " + data.get("ready") + " 篇已就绪。");
-    }
-
-    private String tenantOf(ToolContext context) {
-        if (context == null || context.principal() == null || context.principal().isBlank()) {
-            return null;
-        }
-        for (String part : context.principal().split("\\|")) {
-            if (part.startsWith("tenant:")) {
-                return part.substring(7);
-            }
-        }
-        return null;
     }
 }
