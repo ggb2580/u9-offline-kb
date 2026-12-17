@@ -191,9 +191,19 @@ public class AguiService {
         return emitter;
     }
 
+    private static final org.slf4j.Logger AUDIT = org.slf4j.LoggerFactory.getLogger("kb.ai.audit");
+
     private void doRun(AguiRunRequest request, SseEmitter emitter, AtomicBoolean cancelled) {
         String messageId = "m_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String threadId = request != null && request.getThreadId() != null ? request.getThreadId() : "";
+        if (configService.getBool("auditEnabled", false)) {
+            String question = lastUserMessage(request);
+            AUDIT.info("AI_AUDIT run={} session={} principal={} question={}",
+                    messageId,
+                    request == null ? "" : request.getSessionId(),
+                    request == null ? "" : request.getPrincipal(),
+                    abbreviate(question, 500));
+        }
         send(emitter, event("RUN_STARTED", "threadId", threadId, "runId", messageId), cancelled);
 
         if (!configService.enabled()) {
@@ -202,8 +212,13 @@ public class AguiService {
             return;
         }
         int dailyLimit = configService.getInt("dailyTokenLimit", 0);
-        if (dailyLimit > 0 && usageService.todayTokens() >= dailyLimit) {
+        if (dailyLimit > 0 && !usageService.tryReserveDailyTokens(1)) {
             send(emitter, event("RUN_ERROR", "message", "今日 AI 用量已达上限（" + dailyLimit + " token），请稍后再试或联系管理员"), cancelled);
+            complete(emitter, cancelled);
+            return;
+        }
+        if (usageService.budgetExceeded()) {
+            send(emitter, event("RUN_ERROR", "message", "本月预算已用尽，请联系管理员调整预算后重试"), cancelled);
             complete(emitter, cancelled);
             return;
         }
@@ -309,8 +324,9 @@ public class AguiService {
             send(emitter, event("PROGRESS", "stage", "retrieval"), cancelled);
             com.u9.kb.rag.retrieval.RetrievalConfig rc = new com.u9.kb.rag.retrieval.RetrievalConfig();
             boolean enableRerank = configService.getInt("ragRerankEnabled", 1) == 1;
+            String principal = request == null ? null : request.getPrincipal();
             com.u9.kb.rag.retrieval.HybridRetrievalService.RetrieveResult retrieved =
-                    hybridRetrievalService.retrieve(rewriteQuery, sessionId, rc, intent, enableRerank);
+                    hybridRetrievalService.retrieve(rewriteQuery, sessionId, principal, rc, intent, enableRerank);
             merged = contextMergeService.merge(retrieved.chunks(), List.of(), history, 0);
             send(emitter, event("PROGRESS", "stage", "rerank_done", "count", String.valueOf(merged.size())), cancelled);
         }
@@ -333,6 +349,10 @@ public class AguiService {
         String userContent = merged.isEmpty()
                 ? rewriteQuery
                 : contextBuilder.renderUserContent(rewriteQuery, contexts);
+        boolean maskEnabled = configService.getBool("maskEnabled", false);
+        if (maskEnabled) {
+            userContent = maskSensitive(userContent);
+        }
 
         boolean noMatch = merged.isEmpty() && needsRetrieval;
         String systemPrompt;
@@ -392,32 +412,61 @@ public class AguiService {
 
         com.u9.kb.security.OutboundUrlGuard.validate(baseUrl, configService.get("outboundHostAllowList", ""));
         HttpClient client = buildHttpClient();
-        HttpRequest httpRequest = HttpRequest.newBuilder()
-                .uri(URI.create(baseUrl))
-                .timeout(Duration.ofSeconds(120))
-                .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
-                .build();
-
         RunHandle handle = handles.get(cancelled);
-        CompletableFuture<HttpResponse<InputStream>> future =
-                client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
-        if (handle != null) handle.bindFuture(future);
-        HttpResponse<InputStream> response;
-        try {
-            response = future.get();
-        } catch (java.util.concurrent.CancellationException ce) {
+
+        List<String> models = new ArrayList<>();
+        models.add(model);
+        String fallbackRaw = configService.get("fallbackModels", "");
+        if (fallbackRaw != null && !fallbackRaw.isBlank()) {
+            for (String fm : fallbackRaw.split(",")) {
+                String f = fm == null ? "" : fm.trim();
+                if (!f.isEmpty() && !models.contains(f)) models.add(f);
+            }
+        }
+        int retries = Math.max(0, Math.min(3, configService.getInt("aiRetry", 0)));
+
+        HttpResponse<InputStream> response = null;
+        String lastError = null;
+        outer:
+        for (String tryModel : models) {
+            payload.put("model", tryModel);
+            for (int attempt = 0; attempt <= retries; attempt++) {
+                if (cancelled.get()) return merged;
+                HttpRequest httpRequest = HttpRequest.newBuilder()
+                        .uri(URI.create(baseUrl))
+                        .timeout(Duration.ofSeconds(120))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + apiKey)
+                        .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                        .build();
+                CompletableFuture<HttpResponse<InputStream>> future =
+                        client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofInputStream());
+                if (handle != null) handle.bindFuture(future);
+                HttpResponse<InputStream> r;
+                try {
+                    r = future.get();
+                } catch (java.util.concurrent.CancellationException ce) {
+                    return merged;
+                } catch (Exception e) {
+                    lastError = e.getMessage();
+                    continue;
+                }
+                if (r.statusCode() >= 200 && r.statusCode() < 300) {
+                    response = r;
+                    if (usageCell != null) usageCell.model = tryModel;
+                    break outer;
+                }
+                lastError = "HTTP " + r.statusCode() + "：" + abbreviate(readAll(r.body()), 200);
+                try { r.body().close(); } catch (Exception ignore) { }
+            }
+        }
+        if (response == null) {
+            send(emitter, event("RUN_ERROR", "message", "模型调用失败：" + abbreviate(lastError == null ? "未知错误" : lastError, 200)), cancelled);
             return merged;
         }
         if (handle != null) handle.bindStream(response.body());
         if (cancelled.get()) {
             if (handle != null) handle.cancel();
-            return merged;
-        }
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            String detail = readAll(response.body());
-            send(emitter, event("RUN_ERROR", "message", "模型接口返回 " + response.statusCode() + "：" + abbreviate(detail, 200)), cancelled);
             return merged;
         }
 
@@ -459,6 +508,7 @@ public class AguiService {
                     }
                     String deltaText = expander.feed(contentNode.asString());
                     if (!deltaText.isEmpty()) {
+                        if (maskEnabled) deltaText = maskSensitive(deltaText);
                         send(emitter, event("TEXT_MESSAGE_CONTENT", "messageId", messageId, "delta", deltaText), cancelled);
                     }
                 } catch (Exception ignore) {
@@ -501,6 +551,13 @@ public class AguiService {
             }
         }
         return null;
+    }
+
+    private String maskSensitive(String text) {
+        if (text == null || text.isBlank()) return text;
+        String out = text.replaceAll("(?<!\\d)1[3-9]\\d{9}(?!\\d)", "1**********");
+        out = out.replaceAll("(?<!\\d)\\d{17}[0-9Xx](?!\\d)", "******************");
+        return out.replaceAll("(?<!\\d)\\d{16,19}(?!\\d)", "************");
     }
 
     private String normalizeEndpoint(String raw) {

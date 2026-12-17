@@ -9,6 +9,7 @@ const router = useRouter()
 const STORE_KEY = 'kb_ai_sessions'
 
 const sessions = ref([])
+const sessionKeepCount = ref(0)
 const currentId = ref(null)
 const input = ref('')
 const generatingIds = ref(new Set())
@@ -106,6 +107,15 @@ function load() {
 
 function save() {
   try {
+    const keep = Number(sessionKeepCount.value) || 0
+    if (keep > 0 && sessions.value.length > keep) {
+      const trimmed = sessions.value.slice().sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)).slice(0, keep)
+      const keepIds = new Set(trimmed.map(s => s.id))
+      sessions.value = sessions.value.filter(s => keepIds.has(s.id))
+      if (currentId.value && !keepIds.has(currentId.value)) {
+        currentId.value = sessions.value.length ? sessions.value[0].id : null
+      }
+    }
     localStorage.setItem(STORE_KEY, JSON.stringify(sessions.value))
   } catch (e) {
     void e
@@ -654,6 +664,7 @@ function parseContent(text) {
 
 async function loadMode() {
   const info = await getAiPublicConfig()
+  sessionKeepCount.value = Number(info && info.sessionKeepCount) || 0
   embeddingDegraded.value = !!(info && info.embeddingLocal === 'true')
   if (!info || info.enabled === 'false') {
     modeLabel.value = '已关闭'

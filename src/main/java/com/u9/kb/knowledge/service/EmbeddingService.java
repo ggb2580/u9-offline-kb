@@ -25,10 +25,13 @@ public class EmbeddingService {
 
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
+    private final com.u9.kb.ai.service.UsageService usageService;
 
-    public EmbeddingService(AiConfigService configService, ObjectMapper objectMapper) {
+    public EmbeddingService(AiConfigService configService, ObjectMapper objectMapper,
+                            com.u9.kb.ai.service.UsageService usageService) {
         this.configService = configService;
         this.objectMapper = objectMapper;
+        this.usageService = usageService;
     }
 
     public List<float[]> embed(List<String> texts) throws Exception {
@@ -65,6 +68,13 @@ public class EmbeddingService {
         JsonNode data = root.get("data");
         if (data == null || !data.isArray()) {
             throw new IllegalStateException("Embedding 返回格式异常：" + abbreviate(resp.body()));
+        }
+        JsonNode usageNode = root.get("usage");
+        int promptTokens = usageNode == null ? 0 : usageNode.path("prompt_tokens").asInt(0);
+        int totalTokens = usageNode == null ? 0 : usageNode.path("total_tokens").asInt(0);
+        if (totalTokens > 0) {
+            usageService.record("emb_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    null, "EMBEDDING", model, promptTokens, Math.max(0, totalTokens - promptTokens), 0, true, null);
         }
 
         List<float[]> result = new ArrayList<>();

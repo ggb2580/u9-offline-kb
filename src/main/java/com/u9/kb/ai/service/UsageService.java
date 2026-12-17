@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class UsageService {
@@ -40,6 +41,8 @@ public class UsageService {
 
     private final AiUsageMapper mapper;
     private final SecuritySettingService settingService;
+    private final AtomicLong todayTokenCounter = new AtomicLong(-1);
+    private final AtomicLong todayTokenDay = new AtomicLong(-1);
     private final ExecutorService writer = new ThreadPoolExecutor(
             1, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(2048),
             r -> {
@@ -47,7 +50,7 @@ public class UsageService {
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.DiscardPolicy());
+            new ThreadPoolExecutor.CallerRunsPolicy());
 
     public UsageService(AiUsageMapper mapper, SecuritySettingService settingService) {
         this.mapper = mapper;
@@ -75,13 +78,76 @@ public class UsageService {
         u.setCost(calcCost(model, promptTokens, completionTokens));
         u.setError(error == null ? null : error.substring(0, Math.min(error.length(), 500)));
         u.setCreatedAt(LocalDateTime.now());
+        int total = promptTokens + completionTokens;
+        if (total > 0) todayTokenCounter.addAndGet(total);
         final AiUsage row = u;
         writer.execute(() -> {
             try {
                 mapper.insert(row);
-            } catch (Exception ignore) {
+            } catch (Exception e) {
+                org.slf4j.LoggerFactory.getLogger(UsageService.class)
+                        .warn("用量记录写入失败: {}", e.getMessage());
             }
         });
+    }
+
+    private long dayKey() {
+        return LocalDateTime.now().toLocalDate().toEpochDay();
+    }
+
+    private long counterSnapshot() {
+        long day = dayKey();
+        if (todayTokenDay.get() != day) {
+            synchronized (this) {
+                if (todayTokenDay.get() != day) {
+                    todayTokenCounter.set(sumTokensSince(LocalDateTime.now().toLocalDate().atStartOfDay()));
+                    todayTokenDay.set(day);
+                }
+            }
+        }
+        return Math.max(0, todayTokenCounter.get());
+    }
+
+    private long sumTokensSince(LocalDateTime start) {
+        List<AiUsage> rows = mapper.selectList(new LambdaQueryWrapper<AiUsage>()
+                .ge(AiUsage::getCreatedAt, start));
+        long total = 0;
+        for (AiUsage u : rows) total += u.getTotalTokens() == null ? 0 : u.getTotalTokens();
+        return total;
+    }
+
+    public boolean tryReserveDailyTokens(int estimate) {
+        long limit = parseLong(settingService.get("dailyTokenLimit", "0"));
+        if (limit <= 0) return true;
+        counterSnapshot();
+        while (true) {
+            long current = todayTokenCounter.get();
+            if (current + estimate > limit) return false;
+            if (todayTokenCounter.compareAndSet(current, current + estimate)) return true;
+        }
+    }
+
+    public boolean budgetExceeded() {
+        double budget = parseDouble(settingService.get("monthlyBudget", "0"));
+        if (budget <= 0) return false;
+        return monthCost().compareTo(BigDecimal.valueOf(budget)) >= 0;
+    }
+
+    public BigDecimal monthCost() {
+        LocalDateTime start = LocalDateTime.now().withDayOfMonth(1).toLocalDate().atStartOfDay();
+        List<AiUsage> rows = mapper.selectList(new LambdaQueryWrapper<AiUsage>()
+                .ge(AiUsage::getCreatedAt, start));
+        BigDecimal total = BigDecimal.ZERO;
+        for (AiUsage u : rows) total = total.add(u.getCost() == null ? BigDecimal.ZERO : u.getCost());
+        return total;
+    }
+
+    private static long parseLong(String s) {
+        try { return s == null ? 0 : Long.parseLong(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    private static double parseDouble(String s) {
+        try { return s == null ? 0 : Double.parseDouble(s.trim()); } catch (Exception e) { return 0; }
     }
 
     private BigDecimal calcCost(String model, int prompt, int completion) {
@@ -106,13 +172,7 @@ public class UsageService {
     }
 
     public long todayTokens() {
-        LocalDateTime start = LocalDateTime.now().toLocalDate().atStartOfDay();
-        List<AiUsage> rows = mapper.selectList(new LambdaQueryWrapper<AiUsage>()
-                .ge(AiUsage::getCreatedAt, start)
-                .eq(AiUsage::getSource, "CHAT"));
-        long total = 0;
-        for (AiUsage u : rows) total += u.getTotalTokens() == null ? 0 : u.getTotalTokens();
-        return total;
+        return counterSnapshot();
     }
 
     public Map<String, Object> stats() {
@@ -159,7 +219,18 @@ public class UsageService {
         result.put("byModel", detailList(byModel));
         result.put("bySource", detailList(bySource));
         result.put("byDay", detailList(byDay));
-        result.put("budget", settingService.get("monthlyBudget", "0"));
+        String budgetRaw = settingService.get("monthlyBudget", "0");
+        result.put("budget", budgetRaw);
+        double budget = parseDouble(budgetRaw);
+        BigDecimal used = monthCost();
+        int alertPercent = (int) parseLong(settingService.get("budgetAlertPercent", "80"));
+        boolean overBudget = budget > 0 && used.compareTo(BigDecimal.valueOf(budget)) >= 0;
+        boolean budgetAlert = budget > 0 && !overBudget
+                && used.compareTo(BigDecimal.valueOf(budget).multiply(BigDecimal.valueOf(alertPercent)).divide(BigDecimal.valueOf(100))) >= 0;
+        result.put("monthCost", used.setScale(4, RoundingMode.HALF_UP).toPlainString());
+        result.put("budgetAlertPercent", alertPercent);
+        result.put("budgetAlert", budgetAlert);
+        result.put("overBudget", overBudget);
         return result;
     }
 

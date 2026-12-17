@@ -110,23 +110,9 @@ public class SecuritySettingService {
     }
 
     public void update(Map<String, String> values) {
-        if (values == null || values.isEmpty()) {
-            return;
-        }
-        String oldPassword = get("authPassword", "admin123");
-        String newPassword = values.get("authPassword");
-        boolean passwordChanged = newPassword != null && !newPassword.equals(oldPassword);
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            SecuritySetting item = mapper.selectOne(new LambdaQueryWrapper<SecuritySetting>()
-                    .eq(SecuritySetting::getSettingKey, entry.getKey()).last("limit 1"));
-            if (item == null) {
-                continue;
-            }
-            item.setSettingValue(encryptForStore(entry.getKey(), entry.getValue() == null ? "" : entry.getValue()));
-            mapper.updateById(item);
-        }
-        reload();
-        if (passwordChanged) {
+        upsert(values);
+        String newPassword = values == null ? null : values.get("authPassword");
+        if (newPassword != null) {
             tokenService.revokeAll();
         }
     }

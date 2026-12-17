@@ -28,11 +28,14 @@ public class RerankService {
     private final LlmClient llmClient;
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
+    private final com.u9.kb.ai.service.UsageService usageService;
 
-    public RerankService(LlmClient llmClient, AiConfigService configService, ObjectMapper objectMapper) {
+    public RerankService(LlmClient llmClient, AiConfigService configService, ObjectMapper objectMapper,
+                         com.u9.kb.ai.service.UsageService usageService) {
         this.llmClient = llmClient;
         this.configService = configService;
         this.objectMapper = objectMapper;
+        this.usageService = usageService;
     }
 
     public record RerankResult(List<ScoredChunk> results, String outcome, double effectiveThreshold) {
@@ -154,6 +157,13 @@ public class RerankService {
                 return null;
             }
             JsonNode root = objectMapper.readTree(resp.body());
+            JsonNode usageNode = root.get("usage");
+            int promptTokens = usageNode == null ? 0 : usageNode.path("prompt_tokens").asInt(0);
+            int totalTokens = usageNode == null ? 0 : usageNode.path("total_tokens").asInt(0);
+            if (totalTokens > 0) {
+                usageService.record("rr_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                        null, "RERANK", model, promptTokens, Math.max(0, totalTokens - promptTokens), 0, true, null);
+            }
             JsonNode results = root.get("results");
             if (results == null || !results.isArray()) {
                 return null;

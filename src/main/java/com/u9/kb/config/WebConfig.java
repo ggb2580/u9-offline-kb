@@ -1,6 +1,7 @@
 package com.u9.kb.config;
 
 import com.u9.kb.auth.interceptor.AuthInterceptor;
+import com.u9.kb.auth.interceptor.LoginLockInterceptor;
 import com.u9.kb.log.interceptor.OperationLogInterceptor;
 import com.u9.kb.security.IpAllowInterceptor;
 import com.u9.kb.security.RateLimitInterceptor;
@@ -23,13 +24,16 @@ public class WebConfig implements WebMvcConfigurer {
     private String baseUrl;
 
     private final AuthInterceptor authInterceptor;
+    private final LoginLockInterceptor loginLockInterceptor;
     private final IpAllowInterceptor ipAllowInterceptor;
     private final RateLimitInterceptor rateLimitInterceptor;
     private final OperationLogInterceptor operationLogInterceptor;
 
-    public WebConfig(AuthInterceptor authInterceptor, IpAllowInterceptor ipAllowInterceptor,
-                     RateLimitInterceptor rateLimitInterceptor, OperationLogInterceptor operationLogInterceptor) {
+    public WebConfig(AuthInterceptor authInterceptor, LoginLockInterceptor loginLockInterceptor,
+                     IpAllowInterceptor ipAllowInterceptor, RateLimitInterceptor rateLimitInterceptor,
+                     OperationLogInterceptor operationLogInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.loginLockInterceptor = loginLockInterceptor;
         this.ipAllowInterceptor = ipAllowInterceptor;
         this.rateLimitInterceptor = rateLimitInterceptor;
         this.operationLogInterceptor = operationLogInterceptor;
@@ -38,12 +42,15 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
-        registry.addResourceHandler(baseUrl + "/**")
-                .addResourceLocations("file:" + dir.toString().replace("\\", "/") + "/");
+        String root = "file:" + dir.toString().replace("\\", "/") + "/";
+        registry.addResourceHandler(baseUrl + "/kbimg/**").addResourceLocations(root + "kbimg/");
+        registry.addResourceHandler(baseUrl + "/kbrender/**").addResourceLocations(root + "kbrender/");
+        registry.addResourceHandler(baseUrl + "/kbraw/**").addResourceLocations(root + "kbraw/");
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(loginLockInterceptor).addPathPatterns("/api/auth/login");
         registry.addInterceptor(operationLogInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(ipAllowInterceptor).addPathPatterns("/api/**");
         registry.addInterceptor(rateLimitInterceptor).addPathPatterns("/api/**");

@@ -281,6 +281,25 @@ CREATE TABLE IF NOT EXISTS kb_processing_span (
 CREATE INDEX idx_kb_span_doc ON kb_processing_span(doc_id, attempt);
 INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'ragRerankEnabled', '1', '是否启用检索重排序 1启用 0关闭' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'ragRerankEnabled');
 
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'rerankProvider', 'model', '重排方式：model专用模型 llm对话打分 off关闭' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'rerankProvider');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'rerankModel', 'BAAI/bge-reranker-v2-m3', '重排模型名称' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'rerankModel');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'rerankBaseUrl', 'https://api.siliconflow.cn/v1/rerank', '重排接口地址' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'rerankBaseUrl');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'rerankApiKey', '', '重排接口Key，留空复用向量Key' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'rerankApiKey');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aguiTimeoutSeconds', '300', '单次对话超时秒数' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aguiTimeoutSeconds');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'aiRetry', '1', '模型调用失败重试次数' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'aiRetry');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'dailyTokenLimit', '0', '每日token上限，0不限' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'dailyTokenLimit');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'monthlyBudget', '0', '月度预算元，0不限' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'monthlyBudget');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'budgetAlertPercent', '80', '预算告警阈值百分比' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'budgetAlertPercent');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'sessionKeepCount', '0', '会话保留条数，0全部保留' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'sessionKeepCount');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'fallbackModels', '', '降级模型链，逗号分隔' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'fallbackModels');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'auditEnabled', '0', '是否记录AI请求审计日志' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'auditEnabled');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'maskEnabled', '0', '是否对输入输出脱敏' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'maskEnabled');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'outboundHostAllowList', '', '出站域名白名单，逗号分隔，留空用内置默认' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'outboundHostAllowList');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'price.deepseek-chat.in', '2', 'deepseek-chat 每百万输入token单价元' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'price.deepseek-chat.in');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'price.deepseek-chat.out', '8', 'deepseek-chat 每百万输出token单价元' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'price.deepseek-chat.out');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'price.gpt-4o-mini.in', '1', 'gpt-4o-mini 每百万输入token单价元' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'price.gpt-4o-mini.in');
+INSERT INTO kb_security_setting (setting_key, setting_value, remark) SELECT 'price.gpt-4o-mini.out', '4', 'gpt-4o-mini 每百万输出token单价元' WHERE NOT EXISTS (SELECT 1 FROM kb_security_setting WHERE setting_key = 'price.gpt-4o-mini.out');
+
 CREATE TABLE IF NOT EXISTS kb_ai_usage (
     id                BIGINT        PRIMARY KEY AUTO_INCREMENT,
     request_id        VARCHAR(64),

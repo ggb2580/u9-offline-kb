@@ -51,8 +51,20 @@ public class UsageController {
         String url = switch (provider.toLowerCase()) {
             case "deepseek" -> "https://api.deepseek.com/user/balance";
             case "siliconflow", "silicon" -> "https://api.siliconflow.cn/v1/user/balance";
+            case "moonshot", "kimi" -> "https://api.moonshot.cn/v1/users/me/balance";
             default -> null;
         };
+        if (url != null) {
+            try {
+                com.u9.kb.security.OutboundUrlGuard.validate(url,
+                        settingService.get("outboundHostAllowList", ""));
+            } catch (Exception e) {
+                data.put("available", false);
+                data.put("message", "余额接口域名不在出站白名单：" + e.getMessage());
+                out.put("data", data);
+                return out;
+            }
+        }
         if (url == null) {
             data.put("available", false);
             data.put("message", "当前厂商未提供标准余额接口，请到厂商控制台查看，或使用下方本月估算花费");

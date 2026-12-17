@@ -28,8 +28,12 @@ const form = ref({
   sessionKeepCount: '0',
   fallbackModels: '',
   auditEnabled: '0',
-  maskEnabled: '0'
+  maskEnabled: '0',
+  outboundHostAllowList: '',
+  priceJson: '[]'
 })
+
+const priceRows = ref([])
 
 const PRESETS = {
   deepseek: {
@@ -101,8 +105,11 @@ async function load() {
       sessionKeepCount: data.sessionKeepCount || '0',
       fallbackModels: data.fallbackModels || '',
       auditEnabled: data.auditEnabled || '0',
-      maskEnabled: data.maskEnabled || '0'
+      maskEnabled: data.maskEnabled || '0',
+      outboundHostAllowList: data.outboundHostAllowList || '',
+      priceJson: data.priceJson || '[]'
     }
+    try { priceRows.value = JSON.parse(form.value.priceJson) || [] } catch (e) { priceRows.value = [] }
     dirty.value = false
   } catch (e) {
     showToast(e.message, 'error')
@@ -162,7 +169,9 @@ async function save() {
       sessionKeepCount: form.value.sessionKeepCount.trim(),
       fallbackModels: form.value.fallbackModels.trim(),
       auditEnabled: form.value.auditEnabled,
-      maskEnabled: form.value.maskEnabled
+      maskEnabled: form.value.maskEnabled,
+      outboundHostAllowList: form.value.outboundHostAllowList.trim(),
+      priceJson: JSON.stringify(priceRows.value.map(r => ({ model: (r.model || '').trim(), in: String(r.in ?? ''), out: String(r.out ?? '') })))
     })
     dirty.value = false
     showToast('保存成功，配置已即时生效（无需重启）', 'success')
@@ -234,7 +243,8 @@ onMounted(load)
       </div>
       <div class="sec-row">
         <label>API Key</label>
-        <input type="password" v-model="form.apiKey" @input="markDirty" placeholder="留空表示不修改（演示模式可留空）" autocomplete="new-password" />
+        <input type="password" v-model="form.apiKey" @input="markDirty" placeholder="留空或保持掩码表示不修改" autocomplete="new-password" />
+        <span class="sec-unit">已配置时显示掩码，不修改请保持原样</span>
       </div>
       <div class="sec-row">
         <label>温度</label>
@@ -343,6 +353,29 @@ onMounted(load)
           <option value="1">开启（手机号/身份证脱敏）</option>
         </select>
       </div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">出站域名白名单</div>
+      <div class="sec-card-desc">模型/向量/重排接口只允许访问这些域名，防止密钥被诱导发往恶意地址。逗号分隔，留空则使用内置默认（智谱、DeepSeek、硅基流动、OpenAI、阿里云百炼、Moonshot 及本机）。</div>
+      <div class="sec-row">
+        <label>允许的域名</label>
+        <input type="text" v-model="form.outboundHostAllowList" @input="markDirty" placeholder="api.myvendor.com,api.siliconflow.cn" />
+      </div>
+      <div class="sec-hint">填写自定义厂商域名时建议同时保留默认域名，用英文逗号分隔；填 * 表示允许任意域名（不推荐）。</div>
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-card-title">模型单价（成本统计）</div>
+      <div class="sec-card-desc">单位：元 / 每百万 token。用于用量统计页计算花费与预算告警，不影响实际请求。新增模型单价在此添加。</div>
+      <div v-for="(row, idx) in priceRows" :key="idx" class="sec-row">
+        <label>模型 {{ idx + 1 }}</label>
+        <input type="text" v-model="row.model" @input="markDirty" placeholder="模型名，如 deepseek-chat" />
+        <input type="number" step="0.01" min="0" v-model="row.in" @input="markDirty" placeholder="输入单价" />
+        <input type="number" step="0.01" min="0" v-model="row.out" @input="markDirty" placeholder="输出单价" />
+        <button class="preset-btn" @click="priceRows.splice(idx, 1); markDirty()">删除</button>
+      </div>
+      <button class="preset-btn" @click="priceRows.push({ model: '', in: '0', out: '0' }); markDirty()">＋ 添加模型单价</button>
     </div>
 
     <div class="sec-actions">

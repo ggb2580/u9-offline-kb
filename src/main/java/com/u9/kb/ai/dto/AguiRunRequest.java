@@ -11,6 +11,16 @@ public class AguiRunRequest {
 
     private String sessionId;
 
+    private String principal;
+
+    public String getPrincipal() {
+        return principal;
+    }
+
+    public void setPrincipal(String principal) {
+        this.principal = principal;
+    }
+
     public String getSessionId() {
         return sessionId;
     }
