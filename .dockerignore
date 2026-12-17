@@ -1,0 +1,22 @@
+# 构建上下文排除：不需要进镜像的东西
+.git
+.gitignore
+.idea
+.mvn
+docs
+tmptest
+target
+upload
+web/node_modules
+web/dist
+web/.vite
+*.log
+*.err.log
+*.jar
+cp_new.txt
+_jvm_args.txt
+mvnw
+mvnw.cmd
+mvnw.sh
+HELP.md
+LICENSE

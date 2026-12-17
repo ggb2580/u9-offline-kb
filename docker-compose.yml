@@ -1,0 +1,60 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: u9kb-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-u9kb_root_pwd}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-u9kb}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      # 数据库数据持久化（删容器不丢数据）
+      - mysql_data:/var/lib/mysql
+    ports:
+      # 仅本机可访问数据库，避免直接暴露公网
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      target: backend
+    container_name: u9kb-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # 通过 Spring 环境变量覆盖 application.yaml 中的数据源
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-u9kb}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-u9kb_root_pwd}
+      TZ: Asia/Shanghai
+    volumes:
+      - upload_data:/app/upload
+    ports:
+      # 后端仅对本机暴露；外部访问走 frontend:8080
+      - "127.0.0.1:18080:18080"
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    container_name: u9kb-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  mysql_data:
+  upload_data:

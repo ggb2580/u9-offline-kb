@@ -1,4 +1,4 @@
-# u9-offline-kb
+﻿# u9-offline-kb
 
 面向企业的**离线知识库 + Agent 平台**：在 WeKnora 风格的 RAG 检索问答之上，补齐了完整的 Agent 工具体系（文件、终端、联网、记忆）、人机协同审批、MCP 外部工具、定时任务、评测与可观测，并提供 30 种可交互的 AG-UI 结构化组件。
 
@@ -21,6 +21,7 @@
 - [前台与后台](#前台与后台)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
+- [Docker 部署](#docker-部署)
 - [配置说明](#配置说明)
 - [目录结构](#目录结构)
 - [安全模型](#安全模型)
@@ -336,6 +337,18 @@ npm run dev
 
 ---
 
+
+## Docker 部署
+
+项目自带 `Dockerfile` 与 `docker-compose.yml`，一条命令拉起 **MySQL 8 + Spring Boot 后端 + Nginx 前端**：
+
+```bash
+docker compose up -d --build
+```
+
+访问 `http://<服务器IP>:8080`。数据库自动建库建表（`spring.sql.init.mode=always` + `schema.sql`），数据持久化在 named volume（`mysql_data` / `upload_data`）。
+
+详细说明（数据备份恢复、用外部 MySQL、环境变量、生产建议、故障排查）见 **[DOCKER.md](DOCKER.md)**。
 ## 配置说明
 
 `src/main/resources/application.yaml` 中的主要配置项：
