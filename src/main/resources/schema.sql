@@ -448,3 +448,21 @@ CREATE TABLE IF NOT EXISTS kb_ai_memory (
     updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_ai_memory_principal ON kb_ai_memory(principal, enabled);
+
+CREATE TABLE IF NOT EXISTS kb_ai_scheduled_task (
+    id           VARCHAR(64)  PRIMARY KEY,
+    name         VARCHAR(255),
+    prompt       TEXT,
+    principal    VARCHAR(128),
+    frequency    VARCHAR(16)  DEFAULT 'DAILY',
+    run_time     VARCHAR(8),
+    day_of_week  INT,
+    enabled      INT          DEFAULT 1,
+    last_run_at  DATETIME,
+    last_status  VARCHAR(16),
+    last_result  TEXT,
+    next_run_at  DATETIME,
+    created_at   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_scheduled_next ON kb_ai_scheduled_task(enabled, next_run_at);
