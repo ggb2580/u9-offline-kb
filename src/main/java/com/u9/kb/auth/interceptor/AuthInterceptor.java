@@ -57,6 +57,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (path.startsWith("/api/chat/files/upload") && "POST".equalsIgnoreCase(method)) {
             return true;
         }
+        if (path.startsWith("/api/chat/sessions")) {
+            return true;
+        }
         if ("GET".equalsIgnoreCase(method)) {
             return path.startsWith("/api/articles")
                     || path.startsWith("/api/categories")

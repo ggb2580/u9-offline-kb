@@ -321,3 +321,28 @@ CREATE INDEX idx_kb_usage_session ON kb_ai_usage(session_id);
 
 ALTER TABLE kb_user ADD COLUMN tenant_id VARCHAR(64) NULL;
 ALTER TABLE kb_knowledge_doc ADD COLUMN tenant_id VARCHAR(64) NULL;
+
+CREATE TABLE IF NOT EXISTS kb_chat_session (
+    id            VARCHAR(64)  PRIMARY KEY,
+    visitor_id    VARCHAR(64)  NOT NULL,
+    title         VARCHAR(200),
+    created_at    BIGINT       DEFAULT 0,
+    updated_at    BIGINT       DEFAULT 0,
+    record_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    update_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+CREATE INDEX idx_chat_session_visitor ON kb_chat_session(visitor_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS kb_chat_message (
+    id            BIGINT       PRIMARY KEY AUTO_INCREMENT,
+    session_id    VARCHAR(64)  NOT NULL,
+    msg_id        VARCHAR(64)  NOT NULL,
+    role          VARCHAR(16),
+    payload_json  MEDIUMTEXT,
+    sort_no       INT          DEFAULT 0,
+    msg_time      BIGINT       DEFAULT 0,
+    created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    deleted       INT          DEFAULT 0
+);
+CREATE INDEX idx_chat_message_session ON kb_chat_message(session_id, sort_no, deleted);

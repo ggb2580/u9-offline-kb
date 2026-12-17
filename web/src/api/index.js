@@ -178,6 +178,14 @@ export const chatFileApi = {
   remove: (id, sessionId) => request.delete('/chat/files', { params: { id, sessionId } })
 }
 
+export const chatSessionApi = {
+  list: () => request.get('/chat/sessions'),
+  save: session => request.put('/chat/sessions', session),
+  rename: (id, title) => request.put(`/chat/sessions/${encodeURIComponent(id)}/rename`, { title }),
+  remove: id => request.delete(`/chat/sessions/${encodeURIComponent(id)}`),
+  trim: keep => request.post('/chat/sessions/trim', { keep })
+}
+
 export const feedbackApi = {
   submit: data => request.post('/feedback', data),
   list: status => request.get('/feedback/list', { params: { status } }),

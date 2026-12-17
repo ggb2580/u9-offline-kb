@@ -2,7 +2,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
-import { feedbackApi, chatFileApi, fetchPreviewBlob, revokePreviewBlob } from '../api'
+import { feedbackApi, chatFileApi, chatSessionApi, fetchPreviewBlob, revokePreviewBlob } from '../api'
 import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
@@ -85,12 +85,13 @@ function commitRename(s) {
   const t = renameText.value.trim()
   if (t) s.title = t
   renamingId.value = null
+  scheduleSync(s)
   save()
 }
 
 function cancelRename() { renamingId.value = null }
 
-function load() {
+function localLoad() {
   try {
     const raw = localStorage.getItem(STORE_KEY)
     const arr = raw ? JSON.parse(raw) : []
@@ -98,11 +99,46 @@ function load() {
   } catch (e) {
     sessions.value = []
   }
+}
+
+async function load() {
+  localLoad()
   try { sideCollapsed.value = localStorage.getItem('kb_ai_side_collapsed') === '1' } catch (e) { void e }
+  try {
+    const remote = await chatSessionApi.list()
+    if (Array.isArray(remote)) {
+      if (remote.length) {
+        sessions.value = remote
+        localStorage.setItem(STORE_KEY, JSON.stringify(sessions.value))
+      } else if (sessions.value.length) {
+        for (const s of sessions.value) {
+          try { await chatSessionApi.save(s) } catch (e) { void e }
+        }
+      }
+    }
+  } catch (e) {
+    void e
+  }
   if (sessions.value.length) {
     currentId.value = sortedSessions.value[0].id
     scrollToBottom()
   }
+}
+
+let syncTimer = null
+const syncPending = new Map()
+function scheduleSync(session) {
+  if (!session) return
+  syncPending.set(session.id, session)
+  if (syncTimer) clearTimeout(syncTimer)
+  syncTimer = setTimeout(() => {
+    syncTimer = null
+    const items = Array.from(syncPending.values())
+    syncPending.clear()
+    for (const s of items) {
+      chatSessionApi.save(s).catch(() => {})
+    }
+  }, 600)
 }
 
 function save() {
@@ -115,11 +151,13 @@ function save() {
       if (currentId.value && !keepIds.has(currentId.value)) {
         currentId.value = sessions.value.length ? sessions.value[0].id : null
       }
+      chatSessionApi.trim(keep).catch(() => {})
     }
     localStorage.setItem(STORE_KEY, JSON.stringify(sessions.value))
   } catch (e) {
     void e
   }
+  scheduleSync(current.value)
 }
 
 function newSession() {
@@ -139,6 +177,8 @@ function deleteSession(id, event) {
   unmarkGenerating(id)
   sessions.value = sessions.value.filter(s => s.id !== id)
   if (currentId.value === id) currentId.value = sortedSessions.value.length ? sortedSessions.value[0].id : null
+  syncPending.delete(id)
+  chatSessionApi.remove(id).catch(() => {})
   save()
 }
 
@@ -688,8 +728,8 @@ async function loadMode() {
   }
 }
 
-onMounted(() => {
-  load()
+onMounted(async () => {
+  await load()
   if (!sessions.value.length) newSession()
   loadMode()
   nextTick(() => inputEl.value && inputEl.value.focus())
