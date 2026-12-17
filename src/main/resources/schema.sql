@@ -413,3 +413,24 @@ CREATE TABLE IF NOT EXISTS kb_ai_run_step (
     created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_ai_run_step_run ON kb_ai_run_step(run_id, step_index);
+
+
+CREATE TABLE IF NOT EXISTS kb_file_approval (
+    id            VARCHAR(64)   PRIMARY KEY,
+    run_id        VARCHAR(64)   NOT NULL,
+    tool_call_id  VARCHAR(64),
+    tool_name     VARCHAR(128),
+    op            VARCHAR(32),
+    path          VARCHAR(500),
+    args_json     MEDIUMTEXT,
+    operator      VARCHAR(64),
+    status        VARCHAR(32)   NOT NULL DEFAULT 'PENDING',
+    reject_reason VARCHAR(512),
+    approved_by   VARCHAR(64),
+    approved_at   DATETIME,
+    created_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_file_approval_run ON kb_file_approval(run_id, status);
+CREATE INDEX idx_file_approval_status ON kb_file_approval(status);
+

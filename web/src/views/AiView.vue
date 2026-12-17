@@ -3,6 +3,7 @@ import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { streamAgui, getAiPublicConfig } from '../api/agui'
 import { feedbackApi, chatFileApi, chatSessionApi, fetchPreviewBlob, revokePreviewBlob } from '../api'
+import { approvalApi } from '../api'
 import AiWidget from '../components/AiWidget.vue'
 
 const router = useRouter()
@@ -32,6 +33,8 @@ const renamingId = ref(null)
 const renameText = ref('')
 
 const modeLabel = ref('智能问答')
+const approvalDialog = ref(null)
+const approvalBusy = ref(false)
 const modeTip = ref('正在连接智能体服务…')
 const embeddingDegraded = ref(false)
 
@@ -451,6 +454,10 @@ async function streamAnswer(session, history, queryText) {
           const msg = session.messages.find(m => m.id === answerId)
           if (msg) { msg.elapsedMs = evt.elapsedMs; msg.sourceCount = evt.sourceCount }
         }
+      } else if (evt.type === 'FILE_APPROVAL_REQUIRED') {
+        approvalDialog.value = {
+          id: evt.approvalId, runId: evt.runId, tool: evt.tool, op: evt.op, path: evt.path, args: evt.args, reason: evt.reason
+        }
       } else if (evt.type === 'RUN_ERROR') {
         if (answerId) {
           const msg = session.messages.find(m => m.id === answerId)
@@ -472,6 +479,34 @@ async function streamAnswer(session, history, queryText) {
     scrollToBottom()
   }
 }
+
+async function approveFileOp() {
+  const d = approvalDialog.value
+  if (!d || approvalBusy.value) return
+  approvalBusy.value = true
+  try {
+    await approvalApi.approve(d.id)
+    d.status = 'approved'
+  } catch (e) {
+    d.error = e.message || '审批失败'
+  } finally {
+    approvalBusy.value = false
+  }
+}
+async function rejectFileOp() {
+  const d = approvalDialog.value
+  if (!d || approvalBusy.value) return
+  approvalBusy.value = true
+  try {
+    await approvalApi.reject(d.id, '用户拒绝')
+    d.status = 'rejected'
+  } catch (e) {
+    d.error = e.message || '拒绝失败'
+  } finally {
+    approvalBusy.value = false
+  }
+}
+function closeApproval() { approvalDialog.value = null }
 
 function stop() {
   const controller = abortControllers.get(currentId.value)
@@ -1004,4 +1039,33 @@ onMounted(async () => {
       </div>
     </div>
   </div>
+
+  <div v-if="approvalDialog" class="ai-approval-mask">
+    <div class="ai-approval-card">
+      <div class="ai-approval-title">需要人工确认的敏感操作</div>
+      <div class="ai-approval-row"><span>操作</span><b>{{ approvalDialog.op || approvalDialog.tool }}</b></div>
+      <div class="ai-approval-row"><span>路径</span><b>{{ approvalDialog.path }}</b></div>
+      <div class="ai-approval-row"><span>说明</span><b>{{ approvalDialog.reason }}</b></div>
+      <div v-if="approvalDialog.error" class="ai-approval-err">{{ approvalDialog.error }}</div>
+      <div v-if="approvalDialog.status === 'approved'" class="ai-approval-ok">已通过审批，请重新发送该请求以执行操作。</div>
+      <div v-else-if="approvalDialog.status === 'rejected'" class="ai-approval-ok">已拒绝</div>
+      <div v-else class="ai-approval-actions">
+        <button class="btn" :disabled="approvalBusy" @click="rejectFileOp">拒绝</button>
+        <button class="btn primary" :disabled="approvalBusy" @click="approveFileOp">允许执行</button>
+      </div>
+      <div class="ai-approval-actions"><button class="btn" @click="closeApproval">关闭</button></div>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+.ai-approval-mask { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.45); }
+.ai-approval-card { width: 420px; max-width: 92vw; background: #fff; border-radius: 12px; padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.ai-approval-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.ai-approval-row { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; }
+.ai-approval-row span { color: #64748b; min-width: 44px; }
+.ai-approval-row b { color: #0f172a; word-break: break-all; }
+.ai-approval-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.ai-approval-err { color: #b91c1c; font-size: 12px; margin-top: 8px; }
+.ai-approval-ok { color: #0f766e; font-size: 13px; margin-top: 10px; }
+</style>

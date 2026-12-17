@@ -223,6 +223,13 @@ export const feedbackApi = {
   approveFaq: id => request.post(`/feedback/${id}/approve-faq`, {})
 }
 
+export const approvalApi = {
+  pending: runId => request.get('/ai/file-approvals/pending', { params: { runId } }),
+  byRun: runId => request.get(`/ai/file-approvals/run/${encodeURIComponent(runId)}`),
+  approve: (id, operator = 'admin') => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/approve`, null, { params: { operator } }),
+  reject: (id, reason = '', operator = 'admin') => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/reject`, null, { params: { operator, reason } })
+}
+
 export async function fetchPreviewBlob(path, params = {}) {
   const res = await request.get(path, { responseType: 'blob', params })
   if (res && res.type && res.type.indexOf('application/json') >= 0) {

@@ -44,6 +44,9 @@ public class AgentToolRegistry {
         if (tool == null) return AgentTool.Result.failure("未注册的工具：" + name);
         try {
             return tool.execute(args == null ? Map.of() : args, context);
+        } catch (com.u9.kb.agent.tool.FileManagementTool.NeedApprovalException e) {
+            // 高风险操作：向上抛出，由调用方（AguiService）创建审批单并暂停执行
+            throw e;
         } catch (Exception e) {
             return AgentTool.Result.failure("工具执行失败：" + e.getClass().getSimpleName());
         }

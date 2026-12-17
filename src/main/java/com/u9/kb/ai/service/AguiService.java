@@ -1,6 +1,7 @@
 package com.u9.kb.ai.service;
 
 import com.u9.kb.ai.dto.AguiRunRequest;
+import com.u9.kb.ai.entity.FileApproval;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.JsonNode;
@@ -94,6 +95,7 @@ public class AguiService {
     private final com.u9.kb.rag.pipeline.ContextBuilder contextBuilder;
     private final com.u9.kb.ai.service.UsageService usageService;
     private final com.u9.kb.agent.AgentToolRegistry agentToolRegistry;
+    private final FileApprovalService fileApprovalService;
 
     private final Map<AtomicBoolean, UsageCell> usageByRun = new ConcurrentHashMap<>();
 
@@ -165,7 +167,8 @@ public class AguiService {
                        com.u9.kb.rag.pipeline.ContextBuilder contextBuilder,
                        com.u9.kb.ai.service.UsageService usageService,
                        com.u9.kb.agent.AgentToolRegistry agentToolRegistry,
-                       AiRunService aiRunService) {
+                       AiRunService aiRunService,
+                       FileApprovalService fileApprovalService) {
         this.configService = configService;
         this.usageService = usageService;
         this.objectMapper = objectMapper;
@@ -176,6 +179,7 @@ public class AguiService {
         this.contextBuilder = contextBuilder;
         this.agentToolRegistry = agentToolRegistry;
         this.aiRunService = aiRunService;
+        this.fileApprovalService = fileApprovalService;
     }
 
     public SseEmitter run(AguiRunRequest request) {
@@ -591,9 +595,34 @@ public class AguiService {
                 }
                 com.u9.kb.agent.AgentTool.ToolContext ctx =
                         new com.u9.kb.agent.AgentTool.ToolContext(sessionId, request == null ? null : request.getPrincipal());
-                com.u9.kb.agent.AgentTool.Result result = agentToolRegistry.invoke(c.name, parsedArgs, ctx);
+                com.u9.kb.agent.AgentTool.Result result;
+                boolean needApproval = false;
+                String approvalId = null;
+                try {
+                    result = agentToolRegistry.invoke(c.name, parsedArgs, ctx);
+                } catch (com.u9.kb.agent.tool.FileManagementTool.NeedApprovalException e) {
+                    needApproval = true;
+                    FileApproval approval = fileApprovalService.createApproval(
+                            messageId, callId, c.name,
+                            String.valueOf(parsedArgs.getOrDefault("op", "")),
+                            String.valueOf(parsedArgs.getOrDefault("path", "")),
+                            argsJson, operator(request));
+                    approvalId = approval.getId();
+                    result = com.u9.kb.agent.AgentTool.Result.failure("需要人工审批：" + e.getMessage() + " (审批ID：" + approvalId + ")");
+                }
                 boolean ok = result.ok();
                 String content = ok ? result.content() : ("工具执行失败：" + result.error());
+                if (needApproval) {
+                    send(emitter, event("FILE_APPROVAL_REQUIRED",
+                            "type", "FILE_APPROVAL_REQUIRED",
+                            "approvalId", approvalId,
+                            "runId", messageId,
+                            "tool", c.name,
+                            "op", String.valueOf(parsedArgs.getOrDefault("op", "")),
+                            "path", String.valueOf(parsedArgs.getOrDefault("path", "")),
+                            "args", argsJson,
+                            "reason", result.error() == null ? "需要人工确认" : result.error()), cancelled);
+                }
                 send(emitter, toolCallEvent("TOOL_CALL_END", callId, c.name, argsJson, content, ok), cancelled);
                 Map<String, Object> toolMsg = new LinkedHashMap<>();
                 toolMsg.put("role", "tool");
@@ -683,6 +712,11 @@ public class AguiService {
     private String principalToRole(String principal) {
         if (principal == null || principal.isBlank()) return null;
         return principal.startsWith("admin:") ? principal.substring(6) : null;
+    }
+
+    private String operator(AguiRunRequest request) {
+        String principal = request == null ? null : request.getPrincipal();
+        return principal == null ? "anonymous" : principal;
     }
 
     private String lastUserMessage(AguiRunRequest request) {
