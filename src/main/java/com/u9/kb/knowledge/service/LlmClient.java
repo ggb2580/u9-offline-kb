@@ -1,10 +1,12 @@
 package com.u9.kb.knowledge.service;
 
 import com.u9.kb.ai.service.AiConfigService;
+import com.u9.kb.ai.service.UsageService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
@@ -21,13 +23,16 @@ public class LlmClient {
 
     private final AiConfigService configService;
     private final ObjectMapper objectMapper;
+    private final UsageService usageService;
 
-    public LlmClient(AiConfigService configService, ObjectMapper objectMapper) {
+    public LlmClient(AiConfigService configService, ObjectMapper objectMapper, UsageService usageService) {
         this.configService = configService;
         this.objectMapper = objectMapper;
+        this.usageService = usageService;
     }
 
     public String generate(String systemPrompt, String userPrompt) throws Exception {
+        long startMs = System.currentTimeMillis();
         String apiKey = configService.get("aiApiKey", "");
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置大模型 API Key");
@@ -39,6 +44,7 @@ public class LlmClient {
         body.put("model", model);
         body.put("temperature", 0.3);
         body.put("max_tokens", 1200);
+        body.put("stream", false);
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),
                 Map.of("role", "user", "content", userPrompt)
@@ -54,19 +60,34 @@ public class LlmClient {
                 .build();
 
         HttpResponse<String> resp = buildClient().send(req, HttpResponse.BodyHandlers.ofString());
+        long elapsedMs = System.currentTimeMillis() - startMs;
         if (resp.statusCode() / 100 != 2) {
+            usageService.record("llm_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    null, "LLM", model, 0, 0, elapsedMs, false, "HTTP " + resp.statusCode());
             throw new IllegalStateException("大模型接口返回 " + resp.statusCode());
         }
         JsonNode root = objectMapper.readTree(resp.body());
         JsonNode choices = root.get("choices");
         if (choices == null || !choices.isArray() || choices.isEmpty()) {
+            usageService.record("llm_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    null, "LLM", model, 0, 0, elapsedMs, false, "大模型返回格式异常");
             throw new IllegalStateException("大模型返回格式异常");
         }
         JsonNode msg = choices.get(0).get("message");
         if (msg == null || msg.get("content") == null) {
+            usageService.record("llm_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    null, "LLM", model, 0, 0, elapsedMs, false, "大模型返回内容为空");
             throw new IllegalStateException("大模型返回内容为空");
         }
-        return msg.get("content").asText();
+        String content = msg.get("content").asText();
+        JsonNode usageNode = root.get("usage");
+        int prompt = usageNode == null ? 0 : usageNode.path("prompt_tokens").asInt(0);
+        int completion = usageNode == null ? 0 : usageNode.path("completion_tokens").asInt(0);
+        if (prompt > 0 || completion > 0) {
+            usageService.record("llm_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                    null, "LLM", model, prompt, completion, elapsedMs, true, null);
+        }
+        return content;
     }
 
     private String normalize(String raw) {
