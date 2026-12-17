@@ -86,6 +86,9 @@ public class FileManagementTool implements AgentTool {
         String content = args == null ? null : String.valueOf(args.get("content"));
         String keyword = args == null ? null : String.valueOf(args.get("keyword"));
 
+        Object approvedArg = args.get("approved");
+        boolean approved = approvedArg != null && (Boolean.TRUE.equals(approvedArg) || "true".equalsIgnoreCase(String.valueOf(approvedArg)));
+
         if (op == null || op.isBlank()) {
             return Result.failure("缺少 op 参数");
         }
@@ -101,13 +104,13 @@ public class FileManagementTool implements AgentTool {
                 case "download":
                     return doRead(path);
                 case "upload":
-                    return doUpload(path, content);
+                    return doUpload(path, content, approved);
                 case "move":
-                    return doMove(path, destPath);
+                    return doMove(path, destPath, approved);
                 case "rename":
-                    return doRename(path, destPath);
+                    return doRename(path, destPath, approved);
                 case "delete":
-                    return doDelete(path, true);
+                    return doDelete(path, !approved);
                 case "search":
                     return doSearch(path, keyword);
                 case "preview":
@@ -165,10 +168,10 @@ public class FileManagementTool implements AgentTool {
         return Result.success(toJson(data));
     }
 
-    private Result doUpload(String relPath, String content) throws Exception {
+    private Result doUpload(String relPath, String content, boolean approved) throws Exception {
         Path target = resolveSafe(relPath);
         if (Files.exists(target)) {
-            throw new NeedApprovalException("文件已存在，覆盖写入需要人工审批：" + relPath);
+            if (!approved) throw new NeedApprovalException("文件已存在，覆盖写入需要人工审批：" + relPath);
         }
         Files.createDirectories(target.getParent());
         byte[] data = content == null ? new byte[0] : content.getBytes(StandardCharsets.UTF_8);
@@ -176,7 +179,7 @@ public class FileManagementTool implements AgentTool {
         return Result.success("文件已上传：" + relPath);
     }
 
-    private Result doMove(String srcRel, String dstRel) throws Exception {
+    private Result doMove(String srcRel, String dstRel, boolean approved) throws Exception {
         if (dstRel == null || dstRel.isBlank()) {
             return Result.failure("移动操作需要 destPath 参数");
         }
@@ -186,15 +189,15 @@ public class FileManagementTool implements AgentTool {
             return Result.failure("源文件不存在：" + srcRel);
         }
         if (Files.exists(dst)) {
-            throw new NeedApprovalException("目标文件已存在，移动覆盖需要人工审批：" + dstRel);
+            if (!approved) throw new NeedApprovalException("目标文件已存在，移动覆盖需要人工审批：" + dstRel);
         }
         Files.createDirectories(dst.getParent());
         Files.move(src, dst);
         return Result.success("文件已移动：" + srcRel + " -> " + dstRel);
     }
 
-    private Result doRename(String srcRel, String dstRel) throws Exception {
-        return doMove(srcRel, dstRel);
+    private Result doRename(String srcRel, String dstRel, boolean approved) throws Exception {
+        return doMove(srcRel, dstRel, approved);
     }
 
     private Result doDelete(String relPath, boolean requireApproval) throws Exception {

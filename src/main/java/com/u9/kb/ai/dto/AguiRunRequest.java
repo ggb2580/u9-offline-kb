@@ -44,4 +44,10 @@ public class AguiRunRequest {
     public void setThreadId(String threadId) {
         this.threadId = threadId;
     }
+
+    /** 用户已批准的审批单 ID（用于在审批通过后重放被拦截的高风险工具调用） */
+    private String approvedApprovalId;
+
+    public String getApprovedApprovalId() { return approvedApprovalId; }
+    public void setApprovedApprovalId(String approvedApprovalId) { this.approvedApprovalId = approvedApprovalId; }
 }

@@ -409,14 +409,14 @@ async function send(preset) {
   await streamAnswer(session, history, queryText)
 }
 
-async function streamAnswer(session, history, queryText) {
+async function streamAnswer(session, history, queryText, approvedApprovalId) {
   const controller = new AbortController()
   abortControllers.set(session.id, controller)
   markGenerating(session.id)
   let answerId = null
   let answer = ''
   try {
-    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), controller.signal, session.id)) {
+    for await (const evt of streamAgui(history.concat([{ role: 'user', content: queryText }]), controller.signal, session.id, approvedApprovalId)) {
       if (evt.type === 'TEXT_MESSAGE_START') {
         answerId = 'a_' + Date.now()
         answer = ''
@@ -487,6 +487,7 @@ async function approveFileOp() {
   try {
     await approvalApi.approve(d.id)
     d.status = 'approved'
+    replayAfterApproval(d)
   } catch (e) {
     d.error = e.message || '审批失败'
   } finally {
@@ -507,6 +508,20 @@ async function rejectFileOp() {
   }
 }
 function closeApproval() { approvalDialog.value = null }
+
+function replayAfterApproval(d) {
+  // 审批通过后，用最近的用户问题重新发起一次带审批凭证的请求
+  const session = current.value
+  if (!session) return
+  const msgs = session.messages || []
+  let lastUser = null
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].role === 'user') { lastUser = msgs[i]; break }
+  }
+  if (!lastUser) return
+  const history = msgs.filter(m => m.role === 'user' || m.role === 'assistant').slice(0, -1).map(m => ({ role: m.role, content: m.content }))
+  streamAnswer(session, history, lastUser.content, d.id)
+}
 
 function stop() {
   const controller = abortControllers.get(currentId.value)

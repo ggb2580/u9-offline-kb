@@ -593,13 +593,25 @@ public class AguiService {
                     if (parsed != null && parsed.isObject()) parsedArgs.putAll(objectMapper.convertValue(parsed, Map.class));
                 } catch (Exception ignore) {
                 }
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Object> safeArgs = parsedArgs;
+                if (request != null && request.getApprovedApprovalId() != null
+                        && !request.getApprovedApprovalId().isBlank()) {
+                    String aid = request.getApprovedApprovalId();
+                    FileApproval appr = fileApprovalService.getApproval(aid);
+                    if (appr != null && "APPROVED".equals(appr.getStatus())) {
+                        Map<String, Object> withApproved = new LinkedHashMap<>(parsedArgs);
+                        withApproved.put("approved", Boolean.TRUE);
+                        safeArgs = withApproved;
+                    }
+                }
                 com.u9.kb.agent.AgentTool.ToolContext ctx =
                         new com.u9.kb.agent.AgentTool.ToolContext(sessionId, request == null ? null : request.getPrincipal());
                 com.u9.kb.agent.AgentTool.Result result;
                 boolean needApproval = false;
                 String approvalId = null;
                 try {
-                    result = agentToolRegistry.invoke(c.name, parsedArgs, ctx);
+                    result = agentToolRegistry.invoke(c.name, safeArgs, ctx);
                 } catch (com.u9.kb.agent.tool.FileManagementTool.NeedApprovalException e) {
                     needApproval = true;
                     FileApproval approval = fileApprovalService.createApproval(
