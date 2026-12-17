@@ -198,7 +198,8 @@ export async function fetchPreviewBlob(path, params = {}) {
     }
     throw new Error(String(code))
   }
-  return URL.createObjectURL(new Blob([res]))
+  const blob = res instanceof Blob ? res : new Blob([res])
+  return URL.createObjectURL(blob)
 }
 
 export function revokePreviewBlob(url) {
