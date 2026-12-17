@@ -12,15 +12,31 @@ public class AgentToolRegistry {
 
     private final Map<String, AgentTool> tools = new LinkedHashMap<>();
 
-    public AgentToolRegistry(List<AgentTool> toolList) {
+    public AgentToolRegistry(List<AgentTool> toolList,
+                             @org.springframework.context.annotation.Lazy com.u9.kb.agent.mcp.McpServerManager mcpServerManager) {
         for (AgentTool tool : toolList) tools.put(tool.name(), tool);
+        this.mcpServerManager = mcpServerManager;
+    }
+
+    private final com.u9.kb.agent.mcp.McpServerManager mcpServerManager;
+
+    private void refreshMcpTools() {
+        if (mcpServerManager == null) return;
+        try {
+            for (AgentTool t : mcpServerManager.tools()) {
+                tools.putIfAbsent(t.name(), t);
+            }
+        } catch (Exception ignore) {
+        }
     }
 
     public AgentTool get(String name) {
+        refreshMcpTools();
         return tools.get(name);
     }
 
     public List<Map<String, Object>> definitions() {
+        refreshMcpTools();
         List<Map<String, Object>> out = new ArrayList<>();
         tools.values().forEach(t -> {
             Map<String, Object> function = new LinkedHashMap<>();
@@ -41,6 +57,7 @@ public class AgentToolRegistry {
 
     public AgentTool.Result invoke(String name, Map<String, Object> args, AgentTool.ToolContext context) {
         AgentTool tool = tools.get(name);
+        if (tool == null) { refreshMcpTools(); tool = tools.get(name); }
         if (tool == null) return AgentTool.Result.failure("未注册的工具：" + name);
         try {
             return tool.execute(args == null ? Map.of() : args, context);
