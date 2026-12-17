@@ -614,14 +614,22 @@ public class AguiService {
                 }
                 @SuppressWarnings("unchecked")
                 java.util.Map<String, Object> safeArgs = parsedArgs;
+                String consumedApprovalId = null;
                 if (request != null && request.getApprovedApprovalId() != null
                         && !request.getApprovedApprovalId().isBlank()) {
                     String aid = request.getApprovedApprovalId();
                     FileApproval appr = fileApprovalService.getApproval(aid);
-                    if (appr != null && "APPROVED".equals(appr.getStatus())) {
+                    // 只有当审批单本身已通过、且工具名/操作/路径与本次调用一致时才放行，
+                    // 防止用一张已批准的审批单去放行其他删除/覆盖操作。
+                    boolean match = appr != null && "APPROVED".equals(appr.getStatus())
+                            && (appr.getToolName() == null || appr.getToolName().equals(c.name))
+                            && (appr.getOp() == null || appr.getOp().equals(String.valueOf(parsedArgs.getOrDefault("op", ""))))
+                            && (appr.getPath() == null || appr.getPath().equals(String.valueOf(parsedArgs.getOrDefault("path", ""))));
+                    if (match) {
                         Map<String, Object> withApproved = new LinkedHashMap<>(parsedArgs);
                         withApproved.put("approved", Boolean.TRUE);
                         safeArgs = withApproved;
+                        consumedApprovalId = aid;
                     }
                 }
                 com.u9.kb.agent.AgentTool.ToolContext ctx =
@@ -639,13 +647,15 @@ public class AguiService {
                             String.valueOf(parsedArgs.getOrDefault("path", "")),
                             argsJson, operator(request));
                     approvalId = approval.getId();
-                    result = com.u9.kb.agent.AgentTool.Result.failure("需要人工审批：" + e.getMessage() + " (审批ID：" + approvalId + ")");
+                    result = com.u9.kb.agent.AgentTool.Result.failure(e.getMessage() + " (审批ID：" + approvalId + ")");
                 }
                 boolean ok = result.ok();
                 String content = ok ? result.content() : ("工具执行失败：" + result.error());
+                if (consumedApprovalId != null && ok) {
+                    fileApprovalService.markConsumed(consumedApprovalId);
+                }
                 if (needApproval) {
                     send(emitter, event("FILE_APPROVAL_REQUIRED",
-                            "type", "FILE_APPROVAL_REQUIRED",
                             "approvalId", approvalId,
                             "runId", messageId,
                             "tool", c.name,
@@ -655,6 +665,12 @@ public class AguiService {
                             "reason", result.error() == null ? "需要人工确认" : result.error()), cancelled);
                 }
                 send(emitter, toolCallEvent("TOOL_CALL_END", callId, c.name, argsJson, content, ok), cancelled);
+                if (needApproval) {
+                    // 告知模型：操作未执行、已生成审批单，等待用户在前端确认
+                    content = "该操作需要人工审批，已生成审批单 " + approvalId
+                            + "。审批通过后系统会自动继续执行。请提示用户在前端确认后重新发起该请求，"
+                            + "不要在回复中说操作已完成。";
+                }
                 Map<String, Object> toolMsg = new LinkedHashMap<>();
                 toolMsg.put("role", "tool");
                 toolMsg.put("tool_call_id", callId);

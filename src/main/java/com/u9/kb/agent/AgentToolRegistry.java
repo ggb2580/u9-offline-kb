@@ -12,6 +12,11 @@ public class AgentToolRegistry {
 
     private final Map<String, AgentTool> tools = new LinkedHashMap<>();
 
+    public AgentToolRegistry(List<AgentTool> toolList) {
+        this(toolList, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public AgentToolRegistry(List<AgentTool> toolList,
                              @org.springframework.context.annotation.Lazy com.u9.kb.agent.mcp.McpServerManager mcpServerManager) {
         for (AgentTool tool : toolList) tools.put(tool.name(), tool);

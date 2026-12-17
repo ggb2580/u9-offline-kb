@@ -86,14 +86,19 @@ public class FileManagementTool implements AgentTool {
         String content = args == null ? null : String.valueOf(args.get("content"));
         String keyword = args == null ? null : String.valueOf(args.get("keyword"));
 
-        Object approvedArg = args.get("approved");
+        Object approvedArg = args == null ? null : args.get("approved");
         boolean approved = approvedArg != null && (Boolean.TRUE.equals(approvedArg) || "true".equalsIgnoreCase(String.valueOf(approvedArg)));
 
         if (op == null || op.isBlank()) {
             return Result.failure("缺少 op 参数");
         }
         if (path == null || path.isBlank()) {
-            return Result.failure("缺少 path 参数");
+            // list/search 等目录类操作允许省略 path，默认在 upload 根目录执行
+            if ("list".equals(op) || "search".equals(op)) {
+                path = ".";
+            } else {
+                return Result.failure("缺少 path 参数");
+            }
         }
 
         try {
@@ -118,6 +123,9 @@ public class FileManagementTool implements AgentTool {
                 default:
                     return Result.failure("不支持的操作：" + op);
             }
+        } catch (NeedApprovalException e) {
+            // 高风险操作必须把审批请求抛给上层（AguiService），不能在此吞掉
+            throw e;
         } catch (BizResultException e) {
             return Result.failure(e.getMessage());
         } catch (Exception e) {

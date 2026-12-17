@@ -89,6 +89,20 @@ public class FileApprovalService {
                 .orderByDesc(FileApproval::getCreatedAt));
     }
 
+    /**
+     * 审批单一次性消费：重放执行完成后标记为 CONSUMED，避免同一张已批准单被重复使用。
+     */
+    @Transactional
+    public void markConsumed(String id) {
+        FileApproval approval = mapper.selectById(id);
+        if (approval == null) return;
+        if ("APPROVED".equals(approval.getStatus())) {
+            approval.setStatus("CONSUMED");
+            approval.setUpdatedAt(LocalDateTime.now());
+            mapper.updateById(approval);
+        }
+    }
+
     public Map<String, Object> stats() {
         List<FileApproval> all = mapper.selectList(null);
         long pending = all.stream().filter(a -> "PENDING".equals(a.getStatus())).count();
