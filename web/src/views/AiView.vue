@@ -57,6 +57,36 @@ const quickQuestions = [
 
 const current = computed(() => sessions.value.find(s => s.id === currentId.value) || null)
 const messages = computed(() => current.value ? current.value.messages : [])
+const msgQuery = ref('')
+const msgMatches = computed(() => {
+  const kw = msgQuery.value.trim().toLowerCase()
+  if (!kw) return []
+  return messages.value.filter(m => String(m.content || '').toLowerCase().includes(kw))
+})
+function jumpToMessage(id) {
+  const el = document.getElementById('uq_' + id)
+  if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+function exportSession() {
+  const s = current.value
+  if (!s) return
+  const lines = ['# ' + (s.title || 'AI 会话'), '', '导出时间：' + new Date().toLocaleString(), '']
+  for (const m of (s.messages || [])) {
+    lines.push('## ' + (m.role === 'user' ? '用户' : '助手'))
+    lines.push('')
+    lines.push(String(m.content || ''))
+    lines.push('')
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = (s.title || 'ai-session').replace(/[\\/:*?"<>|]/g, '_') + '.md'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 const hasMessages = computed(() => messages.value.length > 0)
 const userQuestions = computed(() => messages.value.filter(m => m.role === 'user'))
 
@@ -921,6 +951,14 @@ onMounted(async () => {
       </div>
 
       <main class="ai-main">
+        <div v-if="hasMessages" class="ai-msgtoolbar">
+          <div class="ai-msgsearch"><input v-model="msgQuery" placeholder="在当前会话中搜索…" /></div>
+          <button class="ai-export-btn" @click="exportSession" title="导出当前会话为 Markdown">导出 Markdown</button>
+          <span v-if="msgMatches.length" class="ai-msgsearch-count">{{ msgMatches.length }} 条匹配</span>
+          <div v-if="msgMatches.length" class="ai-msgmatches">
+            <button v-for="m in msgMatches" :key="m.id" @click="jumpToMessage(m.id)" class="ai-msgmatch">{{ (m.role === 'user' ? '用户：' : '助手：') + String(m.content || '').replace(/\s+/g, ' ').slice(0, 40) }}</button>
+          </div>
+        </div>
         <div class="ai-messages" ref="messageList">
           <div v-if="!hasMessages" class="ai-welcome">
             <div class="ai-logo">AI</div>
