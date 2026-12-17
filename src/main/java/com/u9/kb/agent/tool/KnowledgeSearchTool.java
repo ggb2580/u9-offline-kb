@@ -65,7 +65,7 @@ public class KnowledgeSearchTool implements AgentTool {
         String sessionId = context == null ? null : context.sessionId();
         String principal = context == null ? null : context.principal();
         HybridRetrievalService.RetrieveResult result = retrievalService.retrieve(
-                query, sessionId, principal, new RetrievalConfig(), "知识查询", false);
+                query, sessionId, principal, new RetrievalConfig(), "kb_search", false);
         List<ScoredChunk> chunks = result == null || result.chunks() == null ? List.of() : result.chunks();
         if (chunks.isEmpty()) return Result.success("知识库中未检索到相关资料。");
         StringBuilder sb = new StringBuilder();
