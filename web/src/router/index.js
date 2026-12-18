@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+﻿import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '../api'
 import HomeView from '../views/HomeView.vue'
 import AiView from '../views/AiView.vue'
@@ -19,6 +19,7 @@ import RagSettingsView from '../views/admin/RagSettingsView.vue'
 import FeedbackView from '../views/admin/FeedbackView.vue'
 import UsageView from '../views/admin/UsageView.vue'
 import AgentAdminView from '../views/admin/AgentAdminView.vue'
+import DashboardView from '../views/admin/DashboardView.vue'
 import AccountView from '../views/admin/AccountView.vue'
 import TenantView from '../views/admin/TenantView.vue'
 import KnowledgeBaseView from '../views/admin/KnowledgeBaseView.vue'
@@ -51,6 +52,7 @@ const routes = [
       { path: 'feedback', name: 'admin-feedback', component: FeedbackView },
       { path: 'usage', name: 'admin-usage', component: UsageView },
       { path: 'agent', name: 'admin-agent', component: AgentAdminView },
+      { path: 'dashboard', name: 'admin-dashboard', component: DashboardView },
       { path: 'logs', name: 'admin-logs', component: LogView }
     ]
   }

@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { scheduleToast } from '../../utils/toast'
 import { useRouter, useRoute } from 'vue-router'
@@ -46,6 +46,7 @@ const menus = [
     { name: '安全配置', path: '/admin/security' },
     { name: '知识文档', path: '/admin/knowledge' },
     { name: '反馈审核', path: '/admin/feedback' },
+    { name: '数据大屏', path: '/admin/dashboard' },
     { name: 'AI配置', path: '/admin/ai' },
     { name: 'Agent管理', path: '/admin/agent' },
     { name: 'RAG配置', path: '/admin/rag' },
@@ -73,6 +74,7 @@ const currentPage = computed(() => {
   if (route.path === '/admin/knowledge') return '系统管理 / 知识文档'
   if (route.path === '/admin/feedback') return '系统管理 / 反馈审核'
   if (route.path === '/admin/ai') return '系统管理 / AI配置'
+  if (route.path === '/admin/dashboard') return '系统管理 / 数据大屏'
   if (route.path === '/admin/agent') return '系统管理 / Agent管理'
   if (route.path === '/admin/rag') return '系统管理 / RAG配置'
   if (route.path === '/admin/usage') return '系统管理 / 用量统计'
