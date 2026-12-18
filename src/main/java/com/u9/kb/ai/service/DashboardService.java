@@ -415,6 +415,72 @@ public class DashboardService {
         }
         out.put("sessions", sessionList);
 
+        // ============ 失败模块排行（异常聚焦）============
+        Map<String, Long> errorModule = new LinkedHashMap<>();
+        for (OperationLog l : logs) {
+            if (!Boolean.FALSE.equals(l.getSuccess())) continue;
+            errorModule.merge(l.getModule() == null ? "其他" : l.getModule(), 1L, Long::sum);
+        }
+        List<Map<String, Object>> errorModules = errorModule.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .limit(8)
+                .map(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("name", e.getKey());
+                    m.put("count", e.getValue());
+                    return m;
+                }).toList();
+        out.put("errorModules", errorModules);
+
+        // ============ 最近登录记录 ============
+        List<Map<String, Object>> recentLogins = new ArrayList<>();
+        for (OperationLog l : logs) {
+            boolean isLogin = (l.getPath() != null && l.getPath().contains("login"))
+                    || (l.getAction() != null && l.getAction().contains("登录"));
+            if (!isLogin) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("operator", l.getOperatorName() == null ? l.getOperator() : l.getOperatorName());
+            m.put("ip", l.getIp());
+            m.put("success", l.getSuccess());
+            m.put("createdAt", l.getCreatedAt());
+            recentLogins.add(m);
+            if (recentLogins.size() >= 8) break;
+        }
+        out.put("recentLogins", recentLogins);
+
+        // ============ API 路径 TOP ============
+        Map<String, Long> pathMap = new LinkedHashMap<>();
+        for (OperationLog l : logs) {
+            if (l.getPath() == null) continue;
+            String p = l.getPath();
+            // 合并为一级资源：/api/knowledge/upload -> /api/knowledge
+            String key = p;
+            String[] seg = p.split("/");
+            if (seg.length >= 3) key = "/" + seg[1] + "/" + seg[2];
+            pathMap.merge(key, 1L, Long::sum);
+        }
+        List<Map<String, Object>> topPaths = pathMap.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .limit(8)
+                .map(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("path", e.getKey());
+                    m.put("count", e.getValue());
+                    return m;
+                }).toList();
+        out.put("topPaths", topPaths);
+
+        // ============ 文档解析进度 ============
+        long docReady = docs.stream().filter(dd -> "READY".equals(dd.getStatus())).count();
+        long docProcessing = docs.stream().filter(dd -> "PROCESSING".equals(dd.getStatus()) || "PENDING".equals(dd.getStatus())).count();
+        long docFailed = docs.stream().filter(dd -> "FAILED".equals(dd.getStatus()) || "ERROR".equals(dd.getStatus())).count();
+        Map<String, Object> docProgress = new LinkedHashMap<>();
+        docProgress.put("ready", docReady);
+        docProgress.put("processing", docProcessing);
+        docProgress.put("failed", docFailed);
+        docProgress.put("total", docs.size());
+        out.put("docProgress", docProgress);
+
         return out;
     }
 }
