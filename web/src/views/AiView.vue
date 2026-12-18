@@ -606,6 +606,20 @@ function stop() {
 }
 
 const copiedId = ref(null)
+const runDetail = ref(null)
+const runDetailLoading = ref(false)
+async function openRunDetail(runId) {
+  if (!runId) return
+  runDetailLoading.value = true
+  try {
+    runDetail.value = await agentApi.runDetail(runId)
+  } catch (e) {
+    runDetail.value = { error: e.message || '加载失败' }
+  } finally {
+    runDetailLoading.value = false
+  }
+}
+function closeRunDetail() { runDetail.value = null }
 
 function onWidgetAsk(type) {
   send('把上面这个 ' + type + ' 组件换一种更合适的组件重新展示一下')
@@ -1048,6 +1062,9 @@ onMounted(async () => {
                 <button class="ai-fb-btn" :class="{ on: m.rated === 0 }" title="有问题" @click="rate(m, 0)">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.7a2 2 0 0 0-2 1.7l-1.4 9A2 2 0 0 0 4.3 15H10z"/><path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
                 </button>
+                <button v-if="m.runId" class="ai-fb-btn" title="查看本次运行详情" @click="openRunDetail(m.runId)">
+                  <span>运行详情</span>
+                </button>
               </div>
             </div>
             <div v-if="m.role === 'user'" class="ai-user-avatar">我</div>
@@ -1190,6 +1207,32 @@ onMounted(async () => {
         <button class="btn primary" :disabled="approvalBusy" @click="approveFileOp">允许执行</button>
       </div>
       <div class="ai-approval-actions"><button class="btn" @click="closeApproval">关闭</button></div>
+    </div>
+  </div>
+
+  <div v-if="runDetail" class="ai-approval-mask" @click.self="closeRunDetail">
+    <div class="ai-approval-card" style="width:560px">
+      <div class="ai-approval-title">本次运行详情</div>
+      <template v-if="runDetail.error">
+        <div class="ai-approval-err">{{ runDetail.error }}</div>
+      </template>
+      <template v-else-if="runDetail.run">
+        <div class="ai-approval-row"><span>运行ID</span><b>{{ runDetail.run.id }}</b></div>
+        <div class="ai-approval-row"><span>模型</span><b>{{ runDetail.run.model }}</b></div>
+        <div class="ai-approval-row"><span>状态</span><b>{{ runDetail.run.status }} / {{ runDetail.run.success ? '成功' : '失败' }}</b></div>
+        <div class="ai-approval-row"><span>耗时</span><b>{{ runDetail.run.elapsedMs }} ms</b></div>
+        <div class="ai-approval-row"><span>Token</span><b>{{ runDetail.run.totalTokens }}</b></div>
+        <div v-if="runDetail.run.error" class="ai-approval-err">错误：{{ runDetail.run.error }}</div>
+        <div class="ai-approval-row" v-if="runDetail.steps && runDetail.steps.length"><span>工具步骤</span><b>{{ runDetail.steps.length }} 步</b></div>
+        <div v-if="runDetail.steps && runDetail.steps.length" style="max-height:220px;overflow:auto;border:1px solid #eef1f6;border-radius:8px;padding:8px;margin-top:8px">
+          <div v-for="s in runDetail.steps" :key="s.id" style="font-size:12px;padding:4px 0;border-bottom:1px solid #f5f7fa">
+            <b>{{ s.name }}</b> · {{ s.ok ? '成功' : '失败' }}
+            <div style="color:#94a3b8;word-break:break-all">{{ s.argsJson }}</div>
+            <div v-if="s.resultJson" style="color:#64748b;word-break:break-all;white-space:pre-wrap">{{ String(s.resultJson).slice(0, 200) }}</div>
+          </div>
+        </div>
+      </template>
+      <div class="ai-approval-actions"><button class="btn" @click="closeRunDetail">关闭</button></div>
     </div>
   </div>
 </template>

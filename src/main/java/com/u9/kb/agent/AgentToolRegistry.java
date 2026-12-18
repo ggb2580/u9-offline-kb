@@ -28,8 +28,13 @@ public class AgentToolRegistry {
     private void refreshMcpTools() {
         if (mcpServerManager == null) return;
         try {
-            for (AgentTool t : mcpServerManager.tools()) {
-                tools.putIfAbsent(t.name(), t);
+            List<AgentTool> mcpTools = mcpServerManager.tools();
+            // 移除已不存在的 MCP 工具（重连/配置变更后 MCP 工具可能消失）
+            tools.keySet().removeIf(name -> name.startsWith("mcp_")
+                    && mcpTools.stream().noneMatch(t -> t.name().equals(name)));
+            for (AgentTool t : mcpTools) {
+                // 用最新实例覆盖（MCP 重连后代理对象可能变化）
+                tools.put(t.name(), t);
             }
         } catch (Exception ignore) {
         }

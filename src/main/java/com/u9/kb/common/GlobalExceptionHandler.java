@@ -65,6 +65,13 @@ public class GlobalExceptionHandler {
                 e.getMessage() == null || e.getMessage().isBlank() ? ErrorCode.PARAM_ERROR.getMessage() : e.getMessage());
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleIllegalState(IllegalStateException e) {
+        return Result.fail(ErrorCode.PARAM_ERROR.getCode(),
+                e.getMessage() == null || e.getMessage().isBlank() ? ErrorCode.PARAM_ERROR.getMessage() : e.getMessage());
+    }
+
     private String formatFieldError(FieldError fieldError) {
         return fieldError.getField() + ": " + fieldError.getDefaultMessage();
     }
