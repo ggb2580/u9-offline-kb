@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted } from 'vue'
 import request from '../../api'
 
@@ -16,7 +16,7 @@ const running = ref(false)
 
 // 记忆
 const memories = ref([])
-const memPrincipal = ref(localStorage.getItem('admin_principal') || 'admin:admin')
+
 
 // 定时任务
 const tasks = ref([])
@@ -62,7 +62,7 @@ async function removeCase(id) {
 async function runEval() {
   running.value = true
   try {
-    results.value = (await request.post('/ai/eval/run', null, { params: { principal: memPrincipal.value } })) || []
+    results.value = (await request.post('/ai/eval/run')) || []
     summary.value = await request.get('/ai/eval/summary').catch(() => null)
   } finally {
     running.value = false
@@ -71,12 +71,12 @@ async function runEval() {
 
 async function loadMemories() {
   try {
-    memories.value = (await request.get('/ai/memories', { params: { principal: memPrincipal.value } })) || []
+    memories.value = (await request.get('/ai/memories')) || []
   } catch (e) { memories.value = [] }
 }
 
 async function removeMemory(id) {
-  await request.delete(`/ai/memories/${id}`, { params: { principal: memPrincipal.value } })
+  await request.delete(`/ai/memories/${id}`)
   await loadMemories()
 }
 
@@ -88,7 +88,7 @@ async function loadTasks() {
 
 async function createTask() {
   if (!newTask.value.name || !newTask.value.prompt) return
-  await request.post('/ai/scheduled-tasks', { ...newTask.value, principal: memPrincipal.value })
+  await request.post('/ai/scheduled-tasks', newTask.value)
   newTask.value = { name: '', prompt: '', frequency: 'DAILY', runTime: '09:00', dayOfWeek: 1 }
   await loadTasks()
 }
@@ -99,7 +99,7 @@ async function toggleTask(t) {
 }
 
 async function removeTask(id) {
-  await request.delete(`/ai/scheduled-tasks/${id}`, { params: { principal: memPrincipal.value } })
+  await request.delete(`/ai/scheduled-tasks/${id}`)
   await loadTasks()
 }
 
@@ -218,9 +218,7 @@ onMounted(() => loadMonitor())
     <!-- 记忆 -->
     <div v-if="tab === 'memory'" class="agent-panel">
       <div class="agent-toolbar">
-        <label>用户 Principal
-          <input v-model="memPrincipal" placeholder="admin:admin 或 tenant:1" @change="loadMemories" />
-        </label>
+        <span class="agent-note">长期记忆按当前登录身份（服务端从登录令牌派生，不可伪造）归属，无需也无法切换 principal。</span>
         <button class="btn" @click="loadMemories">刷新</button>
       </div>
       <table class="agent-table">

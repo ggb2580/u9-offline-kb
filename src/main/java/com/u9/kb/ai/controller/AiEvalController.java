@@ -3,7 +3,10 @@ package com.u9.kb.ai.controller;
 import com.u9.kb.ai.entity.AiEvalCase;
 import com.u9.kb.ai.entity.AiEvalResult;
 import com.u9.kb.ai.service.AiEvalService;
+import com.u9.kb.auth.service.TokenService;
 import com.u9.kb.common.Result;
+import com.u9.kb.security.PrincipalResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -14,9 +17,11 @@ import java.util.Map;
 public class AiEvalController {
 
     private final AiEvalService service;
+    private final TokenService tokenService;
 
-    public AiEvalController(AiEvalService service) {
+    public AiEvalController(AiEvalService service, TokenService tokenService) {
         this.service = service;
+        this.tokenService = tokenService;
     }
 
     @GetMapping("/cases")
@@ -35,13 +40,15 @@ public class AiEvalController {
     }
 
     @PostMapping("/run")
-    public Result<List<AiEvalResult>> run(@RequestParam(required = false) String principal) {
+    public Result<List<AiEvalResult>> run(HttpServletRequest request) {
+        String principal = PrincipalResolver.fromRequest(request, tokenService);
         return Result.ok(service.runAll(principal));
     }
 
     @PostMapping("/run-batch")
     public Result<List<AiEvalResult>> runBatch(@RequestBody List<String> caseIds,
-                                               @RequestParam(required = false) String principal) {
+                                               HttpServletRequest request) {
+        String principal = PrincipalResolver.fromRequest(request, tokenService);
         return Result.ok(service.runBatch(caseIds, principal));
     }
 

@@ -58,6 +58,13 @@ public class GlobalExceptionHandler {
         return Result.fail(ErrorCode.INTERNAL_ERROR);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleIllegalArgument(IllegalArgumentException e) {
+        return Result.fail(ErrorCode.PARAM_ERROR.getCode(),
+                e.getMessage() == null || e.getMessage().isBlank() ? ErrorCode.PARAM_ERROR.getMessage() : e.getMessage());
+    }
+
     private String formatFieldError(FieldError fieldError) {
         return fieldError.getField() + ": " + fieldError.getDefaultMessage();
     }

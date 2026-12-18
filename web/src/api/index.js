@@ -1,4 +1,4 @@
-﻿import axios from 'axios'
+import axios from 'axios'
 
 const TOKEN_KEY = 'kb_admin_token'
 
@@ -235,8 +235,8 @@ export const feedbackApi = {
 export const approvalApi = {
   pending: runId => request.get('/ai/file-approvals/pending', { params: { runId } }),
   byRun: runId => request.get(`/ai/file-approvals/run/${encodeURIComponent(runId)}`),
-  approve: (id, operator = 'admin') => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/approve`, null, { params: { operator } }),
-  reject: (id, reason = '', operator = 'admin') => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/reject`, null, { params: { operator, reason } })
+  approve: id => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/approve`),
+  reject: (id, reason = '') => request.post(`/ai/file-approvals/${encodeURIComponent(id)}/reject`, null, { params: { reason } })
 }
 
 export async function fetchPreviewBlob(path, params = {}) {

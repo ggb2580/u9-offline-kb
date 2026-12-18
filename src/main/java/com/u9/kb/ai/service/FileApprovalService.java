@@ -52,10 +52,10 @@ public class FileApprovalService {
     public FileApproval approve(String id, String operator) {
         FileApproval approval = mapper.selectById(id);
         if (approval == null) {
-            throw new IllegalArgumentException("审批记录不存在：" + id);
+            throw com.u9.kb.common.BizException.of(404, "审批记录不存在：" + id);
         }
         if (!"PENDING".equals(approval.getStatus())) {
-            throw new IllegalArgumentException("审批记录已处理，状态为：" + approval.getStatus());
+            throw com.u9.kb.common.BizException.of(400, "审批记录已处理，状态为：" + approval.getStatus());
         }
         approval.setStatus("APPROVED");
         approval.setApprovedBy(operator);
@@ -69,10 +69,10 @@ public class FileApprovalService {
     public FileApproval reject(String id, String operator, String reason) {
         FileApproval approval = mapper.selectById(id);
         if (approval == null) {
-            throw new IllegalArgumentException("审批记录不存在：" + id);
+            throw com.u9.kb.common.BizException.of(404, "审批记录不存在：" + id);
         }
         if (!"PENDING".equals(approval.getStatus())) {
-            throw new IllegalArgumentException("审批记录已处理，状态为：" + approval.getStatus());
+            throw com.u9.kb.common.BizException.of(400, "审批记录已处理，状态为：" + approval.getStatus());
         }
         approval.setStatus("REJECTED");
         approval.setApprovedBy(operator);
